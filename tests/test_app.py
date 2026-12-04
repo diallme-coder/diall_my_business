@@ -14,7 +14,19 @@ def app(tmp_path):
     app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test", "MAIL_MODE": "console",
                       "ADMIN_EMAIL": "admin@test.io", "ADMIN_PASSWORD": "Admin12345!", "ENABLE_SCHEDULER": False,
                       "PUBLIC_BASE_URL": "http://localhost"})
+    with app.app_context():
+        from broker.db import execute
+        execute("UPDATE users SET must_change_password=0 WHERE email='admin@test.io'")
     return app
+
+
+def test_bootstrap_admin_must_change_password(tmp_path):
+    app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "t", "ENABLE_SCHEDULER": False,
+                      "ADMIN_EMAIL": "boss@test.io", "ADMIN_PASSWORD": "Start12345x"})
+    c = app.test_client()
+    login(c, "boss@test.io", "Start12345x")
+    r = c.get("/staff/")
+    assert r.status_code == 302 and "/account/password" in r.headers["Location"]
 
 
 @pytest.fixture()

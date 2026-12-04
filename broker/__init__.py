@@ -136,11 +136,15 @@ def _bootstrap_admin(app):
     try:
         if conn.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0] == 0:
             conn.execute(
-                "INSERT OR IGNORE INTO users(email, password_hash, role, first_name, last_name, email_verified, created_at)"
-                " VALUES (?,?,?,?,?,1,?)",
+                "INSERT OR IGNORE INTO users(email, password_hash, role, first_name, last_name, email_verified,"
+                " must_change_password, created_at) VALUES (?,?,?,?,?,1,1,?)",
                 (email.strip().lower(), hash_password(password), "admin", "Site", "Administrator", utcnow_str()),
             )
             conn.commit()
+        # The starting password comes from server settings, so it must be replaced at first sign-in.
+        conn.execute("UPDATE users SET must_change_password=1 WHERE email=? AND role='admin' AND last_login_at IS NULL",
+                     (email.strip().lower(),))
+        conn.commit()
     finally:
         conn.close()
 
