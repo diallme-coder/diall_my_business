@@ -1,0 +1,12 @@
+{% extends "auth/layout.html" %}
+{% block title %}Forgot password · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<h1>Reset your password</h1>
+<p class="muted">Enter your email and we'll send you a secure reset link.</p>
+<form method="post" class="form">
+  {{ csrf() }}
+  <label>Email<input type="email" name="email" autocomplete="email" required autofocus></label>
+  <button class="btn btn-primary btn-block" type="submit">Send reset link</button>
+</form>
+<p class="center muted mt"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import status_badge, appt_type, empty, date_tile %}
+{% block title %}Dashboard · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="welcome">
+  <div><h1>Hello, {{ current_user.first_name }} 👋</h1><p class="muted">Here's everything about your health insurance consultation in one place.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('customer.book') }}">+ Book appointment</a>
+</div>
+
+<div class="grid-main">
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Upcoming appointments</h2><a href="{{ url_for('customer.appointments') }}">View all</a></div>
+      {% if upcoming %}
+        <ul class="appt-list">
+          {% for a in upcoming %}
+            <li><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">
+              {{ date_tile(a.start_at) }}
+              <div class="appt-info"><strong>{{ a.start_at|date }}</strong>
+                <span>{{ a.start_at|time }} · {{ appt_type(a.appt_type) }}{% if a.b_first %} · with {{ a.b_first }} {{ a.b_last }}{% endif %}</span></div>
+              {{ status_badge(a.status) }}</a></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {{ empty("You have no upcoming appointments.", url_for('customer.book'), "Book a consultation") }}
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Appointment history</h2></div>
+      {% if history %}
+        <table class="table">
+          <thead><tr><th>Date</th><th>Type</th><th>Status</th></tr></thead>
+          <tbody>{% for a in history %}<tr><td><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">{{ a.start_at|datetime }}</a></td><td>{{ appt_type(a.appt_type) }}</td><td>{{ status_badge(a.status) }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% else %}<p class="muted">No past appointments yet.</p>{% endif %}
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Document checklist</h2><a href="{{ url_for('customer.documents') }}">Upload</a></div>
+      <ul class="checklist">
+        {% for key, label in DOC_CATEGORIES.items() %}
+          <li class="{{ 'done' if key in have }}"><span class="tick">{{ '✓' if key in have else '' }}</span>{{ label }}{% if key == 'other' %} <small class="muted">(optional)</small>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      <p class="small muted">{{ doc_count }} file{{ '' if doc_count == 1 else 's' }} uploaded</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Notifications</h2><a href="{{ url_for('auth.notifications') }}">All</a></div>
+      {% if notes %}
+        <ul class="notif-list compact">
+          {% for n in notes %}<li class="{{ 'unread' if not n.is_read }}"><a href="{{ url_for('auth.open_notification', nid=n.id) }}"><strong>{{ n.title }}</strong><span>{{ n.body }}</span><small>{{ n.created_at|ago }}</small></a></li>{% endfor %}
+        </ul>
+      {% else %}<p class="muted">No notifications yet.</p>{% endif %}
+    </section>
+
+    <section class="panel help-panel">
+      <h3>Need help?</h3>
+      <p>Call <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a> or email <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

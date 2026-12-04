@@ -1,0 +1,31 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}Customers · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block content %}
+<div class="panel">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" autofocus>
+    <button class="btn btn-light" type="submit">Search</button>
+    <span class="muted small">{{ rows|length }} customer{{ '' if rows|length == 1 else 's' }}</span>
+  </form>
+  {% if rows %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for c in rows %}
+          <tr>
+            <td><strong>{{ c.first_name }} {{ c.last_name }}</strong><div class="small muted">Since {{ c.created_at|short_date }}</div></td>
+            <td>{{ c.email }}<div class="small muted">{{ c.phone }}</div></td>
+            <td>{{ c.preferred_language }}</td>
+            <td>{{ c.doc_count }}</td>
+            <td>{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
+            <td>{% if not c.is_active %}<span class="badge badge-cancelled">Disabled</span>{% elif not c.email_verified %}<span class="badge badge-pending">Unverified</span>{% else %}<span class="badge badge-confirmed">Active</span>{% endif %}</td>
+            <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=c.id) }}">Open</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}{{ empty("No customers found.") }}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block content %}
+<section class="hero{% if c.hero_image %} hero-image{% endif %}" {% if c.hero_image %}style="--hero-img:url('{{ c.hero_image }}')"{% endif %}>
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">{{ site.tagline }}</span>
+      <h1>{{ c.hero_title }}</h1>
+      <p class="lead">{{ c.hero_subtitle }}</p>
+      <div class="hero-actions">
+        <a class="btn btn-accent btn-lg" href="{{ url_for('public.book') }}">{{ c.cta_text or 'Book a consultation' }}</a>
+        <a class="btn btn-ghost-light btn-lg" href="tel:{{ site.contact_phone }}">Call {{ site.contact_phone }}</a>
+      </div>
+    </div>
+    <div class="hero-card" aria-hidden="true">
+      <div class="hc-row"><span class="hc-dot"></span><div><strong>Consultation request</strong><small>Video meeting · 30 min</small></div><span class="badge badge-confirmed">Confirmed</span></div>
+      <div class="hc-row"><span class="hc-dot hc-dot-2"></span><div><strong>Documents</strong><small>ID · Income · Insurance card</small></div><span class="badge badge-completed">Uploaded</span></div>
+      <div class="hc-row"><span class="hc-dot hc-dot-3"></span><div><strong>Plan comparison</strong><small>4 carriers reviewed</small></div><span class="badge badge-pending">Ready</span></div>
+    </div>
+  </div>
+</section>
+
+{% if c.highlights %}
+<section class="section">
+  <div class="container cards-3">
+    {% for h in c.highlights %}
+      <div class="feature">
+        <div class="feature-icon">{{ loop.index }}</div>
+        <h3>{{ h.title }}</h3>
+        <p>{{ h.text }}</p>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if c.body %}
+<section class="section section-alt">
+  <div class="container prose narrow">{{ c.body|md }}</div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <h2>{{ services.content.heading }}</h2>
+      <a href="{{ url_for('public.services') }}" class="link-arrow">All services →</a>
+    </div>
+    <div class="cards-3">
+      {% for s in services.content["items"][:3] %}
+        <div class="service-card"><h3>{{ s.title }}</h3><p>{{ s.text }}</p></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container cta-inner">
+    <div><h2>Ready to find the right plan?</h2><p>Book in under two minutes: in person, by phone or by video.</p></div>
+    <a class="btn btn-accent btn-lg" href="{{ url_for('public.book') }}">Book appointment</a>
+  </div>
+</section>
+{% endblock %}

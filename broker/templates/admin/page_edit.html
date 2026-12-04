@@ -1,0 +1,51 @@
+{% extends "portal_layout.html" %}
+{% block title %}Edit {{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Edit page: {{ page.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.website') }}">← Website pages</a></p>
+<form method="post" enctype="multipart/form-data" class="panel form cms-form">
+  {{ csrf() }}
+  <div class="panel-head"><h2>{{ page.title }}</h2><a class="btn btn-light btn-sm" href="{{ view_url }}" target="_blank" rel="noopener">View live page ↗</a></div>
+  <label>Page name (shown in the browser tab)<input name="title" value="{{ page.title }}" required></label>
+  {% for f in fields %}
+    {% if f.kind == 'text' %}
+      <label>{{ f.label }}<input name="{{ f.name }}" value="{{ f.value }}"></label>
+    {% elif f.kind == 'textarea' %}
+      <label>{{ f.label }}<textarea name="{{ f.name }}" rows="3">{{ f.value }}</textarea></label>
+    {% elif f.kind == 'markdown' %}
+      <label>{{ f.label }}<textarea name="{{ f.name }}" rows="8" class="mono">{{ f.value }}</textarea>
+        <small class="hint">Formatting: start a line with <code>## </code> for a heading, <code>- </code> for a bullet. Use <code>**bold**</code> and <code>[link text](https://…)</code>.</small></label>
+    {% elif f.kind == 'image' %}
+      <div class="image-field">
+        <span class="label-text">{{ f.label }}</span>
+        {% if f.value %}<img src="{{ f.value }}" alt="" class="thumb"><label class="check"><input type="checkbox" name="{{ f.name }}__remove" value="1"> Remove image</label>{% endif %}
+        <input type="file" name="{{ f.name }}" accept="image/*">
+      </div>
+    {% elif f.kind == 'list' %}
+      <fieldset class="fieldset repeater" data-repeater="{{ f.name }}">
+        <legend>{{ f.label }}</legend>
+        <div data-rows>
+          {% for item in f.value %}{% set row = loop.index0 %}
+            <div class="repeat-row">
+              {% for key, label in f.sub %}
+                <label>{{ label }}{% if key in ('text', 'a') %}<textarea name="{{ f.name }}-{{ row }}-{{ key }}" rows="2" data-name="{{ key }}">{{ item[key] }}</textarea>{% else %}<input name="{{ f.name }}-{{ row }}-{{ key }}" value="{{ item[key] }}" data-name="{{ key }}">{% endif %}</label>
+              {% endfor %}
+              <button type="button" class="link-btn danger" data-remove-row>Remove</button>
+            </div>
+          {% endfor %}
+        </div>
+        <template data-row-template>
+          <div class="repeat-row">
+            {% for key, label in f.sub %}
+              <label>{{ label }}{% if key in ('text', 'a') %}<textarea rows="2" data-name="{{ key }}"></textarea>{% else %}<input data-name="{{ key }}">{% endif %}</label>
+            {% endfor %}
+            <button type="button" class="link-btn danger" data-remove-row>Remove</button>
+          </div>
+        </template>
+        <button type="button" class="btn btn-light btn-sm" data-add-row>+ Add item</button>
+      </fieldset>
+    {% endif %}
+  {% endfor %}
+  <div class="form-actions sticky-actions"><button class="btn btn-primary" type="submit">Save &amp; publish</button></div>
+</form>
+{% endblock %}

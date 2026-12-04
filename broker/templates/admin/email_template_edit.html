@@ -1,0 +1,22 @@
+{% extends "portal_layout.html" %}
+{% block title %}{{ tpl.name }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Email template: {{ tpl.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.email_templates') }}">← Email templates</a></p>
+<div class="grid-even">
+  <form method="post" class="panel form">
+    {{ csrf() }}
+    <label>Subject<input name="subject" value="{{ tpl.subject }}" required></label>
+    <label>Message<textarea name="body" rows="16" class="mono" required>{{ tpl.body }}</textarea></label>
+    <label class="check"><input type="checkbox" name="staff_can_send" value="1" {% if tpl.staff_can_send %}checked{% endif %}> Staff can choose this template when emailing a customer</label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save template</button></div>
+    <h3>Placeholders</h3>
+    <div class="chips">{% for p in placeholders %}<code class="chip" data-copy="{{ '{{' ~ p ~ '}}' }}">{{ '{{' ~ p ~ '}}' }}</code>{% endfor %}</div>
+    <p class="small muted">Click a placeholder to copy it.</p>
+  </form>
+  <div class="panel">
+    <h3>Preview (saved version, sample data)</h3>
+    <iframe class="email-frame" sandbox srcdoc="{{ preview }}" title="Email preview"></iframe>
+  </div>
+</div>
+{% endblock %}

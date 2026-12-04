@@ -1,0 +1,30 @@
+{% extends "portal_layout.html" %}
+{% block title %}Email {{ c.first_name }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Email customer{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('staff.customer', cid=c.id) }}">← {{ c.first_name }} {{ c.last_name }}</a></p>
+<div class="grid-main">
+  <form method="post" class="panel form">
+    {{ csrf() }}<input type="hidden" name="template" value="{{ key }}">
+    <label>To<input value="{{ c.first_name }} {{ c.last_name }} <{{ c.email }}>" disabled></label>
+    <label>Subject<input name="subject" value="{{ subject }}" required maxlength="200"></label>
+    {% if key == 'missing_documents' %}
+      <fieldset class="fieldset"><legend>Documents to request</legend>
+        {% for k, v in DOC_CATEGORIES.items() %}<label class="check"><input type="checkbox" name="missing" value="{{ k }}" {% if k not in have and k != 'other' %}checked{% endif %}> {{ v }}{% if k in have %} <span class="muted small">(already uploaded)</span>{% endif %}</label>{% endfor %}
+      </fieldset>
+    {% endif %}
+    <label>Message<textarea name="body" rows="14" required>{{ body }}</textarea>
+      <small class="hint">Formatting: **bold**, lines starting with "- " become bullets, [link text](https://…) makes a link.</small></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Send email</button></div>
+  </form>
+  <aside class="panel">
+    <h3>Templates</h3>
+    <ul class="template-list">
+      <li><a class="{{ 'on' if not key }}" href="{{ url_for('staff.email_customer', cid=c.id) }}">Blank message</a></li>
+      {% for t in templates %}<li><a class="{{ 'on' if key == t.key }}" href="{{ url_for('staff.email_customer', cid=c.id, template=t.key) }}">{{ t.name }}</a></li>{% endfor %}
+    </ul>
+    {% if key == 'appointment_reminder' and not next_appt %}<div class="banner banner-warning small">This customer has no upcoming confirmed appointment.</div>{% endif %}
+    <p class="small muted">Emails are sent from {{ config.MAIL_FROM }} and recorded in the customer's file and the audit log.</p>
+  </aside>
+</div>
+{% endblock %}

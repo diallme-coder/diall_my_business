@@ -1,0 +1,403 @@
+"""SQLite database: connection handling, schema and default content."""
+import json
+import sqlite3
+from datetime import datetime, timezone
+
+from flask import current_app, g
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('customer','staff','admin')),
+    first_name TEXT NOT NULL DEFAULT '',
+    last_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    date_of_birth TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '',
+    zip TEXT NOT NULL DEFAULT '',
+    preferred_language TEXT NOT NULL DEFAULT 'English',
+    preferred_contact TEXT NOT NULL DEFAULT 'email',
+    household_size TEXT NOT NULL DEFAULT '',
+    current_coverage TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    permissions TEXT NOT NULL DEFAULT '',
+    session_version INTEGER NOT NULL DEFAULT 1,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    broker_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    start_at TEXT NOT NULL,            -- UTC, 'YYYY-MM-DD HH:MM:SS'
+    end_at TEXT NOT NULL,
+    appt_type TEXT NOT NULL CHECK (appt_type IN ('in_person','phone','video')),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','confirmed','rejected','cancelled','completed')),
+    topic TEXT NOT NULL DEFAULT '',
+    customer_comments TEXT NOT NULL DEFAULT '',
+    staff_message TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    meeting_link TEXT NOT NULL DEFAULT '',
+    reminder_sent_at TEXT,
+    google_event_id TEXT,
+    ms_event_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_appt_start ON appointments(start_at);
+CREATE INDEX IF NOT EXISTS ix_appt_customer ON appointments(customer_id);
+CREATE INDEX IF NOT EXISTS ix_appt_status ON appointments(status);
+
+CREATE TABLE IF NOT EXISTS appointment_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS customer_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    stored_name TEXT NOT NULL UNIQUE,
+    content_type TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    description TEXT NOT NULL DEFAULT '',
+    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_docs_customer ON documents(customer_id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, is_read);
+
+CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    to_email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body_html TEXT NOT NULL,
+    body_text TEXT NOT NULL DEFAULT '',
+    template_key TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'queued',
+    error TEXT NOT NULL DEFAULT '',
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    sent_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    sent_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    category TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_audit_created ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS ix_audit_category ON audit_log(category);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pages (
+    slug TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    updated_at TEXT,
+    updated_by INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS email_templates (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    staff_can_send INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS calendar_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('google','microsoft')),
+    account_email TEXT NOT NULL DEFAULT '',
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL DEFAULT '',
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, provider)
+);
+"""
+
+
+def utcnow():
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def utcnow_str():
+    return utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def connect(path):
+    conn = sqlite3.connect(path, timeout=15, detect_types=0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 15000")
+    return conn
+
+
+def get_db():
+    if "db" not in g:
+        g.db = connect(current_app.config["DATABASE"])
+    return g.db
+
+
+def close_db(_exc=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def query(sql, args=(), one=False):
+    cur = get_db().execute(sql, args)
+    rows = cur.fetchall()
+    cur.close()
+    return (rows[0] if rows else None) if one else rows
+
+
+def execute(sql, args=()):
+    db = get_db()
+    cur = db.execute(sql, args)
+    db.commit()
+    return cur.lastrowid
+
+
+def execute_count(sql, args=()):
+    """Run a write and return how many rows it changed."""
+    db = get_db()
+    cur = db.execute(sql, args)
+    db.commit()
+    return cur.rowcount
+
+
+def scalar(sql, args=()):
+    row = query(sql, args, one=True)
+    return row[0] if row else None
+
+
+# ---------------------------------------------------------------------------
+# Default content
+# ---------------------------------------------------------------------------
+DEFAULT_HOURS = {
+    "mon": {"open": "09:00", "close": "17:00"},
+    "tue": {"open": "09:00", "close": "17:00"},
+    "wed": {"open": "09:00", "close": "17:00"},
+    "thu": {"open": "09:00", "close": "17:00"},
+    "fri": {"open": "09:00", "close": "17:00"},
+    "sat": {"open": "10:00", "close": "14:00"},
+    "sun": None,
+}
+
+DEFAULT_SETTINGS = {
+    "agency_name": "Harbor Health Insurance Brokers",
+    "tagline": "Clear answers. The right coverage. No pressure.",
+    "logo": "",
+    "theme": "corporate_blue",
+    "primary_color": "",
+    "accent_color": "",
+    "contact_phone": "(555) 010-2040",
+    "contact_email": "hello@example.com",
+    "contact_address": "123 Main Street, Suite 200\nNew York, NY 10001",
+    "office_hours_text": "Mon–Fri 9:00 AM – 5:00 PM\nSat 10:00 AM – 2:00 PM",
+    "license_text": "Licensed health insurance agency. NPN #0000000",
+    "footer_text": "We are an independent brokerage. Our help is free to you; we are paid by the insurance carriers.",
+    "staff_notify_email": "",
+    "timezone": "America/New_York",
+    "business_hours": DEFAULT_HOURS,
+    "slot_minutes": 30,
+    "min_notice_hours": 4,
+    "max_days_ahead": 60,
+    "closed_dates": [],
+    "office_location": "123 Main Street, Suite 200, New York, NY 10001",
+}
+
+DEFAULT_PAGES = {
+    "home": {
+        "title": "Home",
+        "content": {
+            "hero_title": "Health insurance, explained by people who care",
+            "hero_subtitle": "Compare plans from top carriers, get help with Marketplace, Medicaid, Medicare and employer coverage, and book a free consultation in minutes.",
+            "hero_image": "",
+            "cta_text": "Book a free consultation",
+            "highlights": [
+                {"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."},
+                {"title": "Every major carrier", "text": "We compare plans side by side so you see the full picture."},
+                {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."},
+            ],
+            "body": "## How it works\n- **Book** a consultation online: in person, by phone or by video.\n- **Upload** your documents securely through your customer portal.\n- **Enroll** with a broker who explains every option in plain language.",
+        },
+    },
+    "about": {
+        "title": "About Us",
+        "content": {
+            "heading": "About our agency",
+            "intro": "We are a family-owned, independent health insurance brokerage serving our community for over 15 years.",
+            "image": "",
+            "body": "Our team helps individuals, families, seniors and small businesses find coverage that fits their health needs and budget.\n\n## Our promise\n- Honest advice with no pressure\n- Service in English and Spanish\n- Support long after you enroll",
+        },
+    },
+    "services": {
+        "title": "Health Insurance Services",
+        "content": {
+            "heading": "Health insurance services",
+            "intro": "Whatever stage of life you are in, we will help you find the right plan.",
+            "items": [
+                {"title": "Individual & Family Plans", "text": "ACA Marketplace plans, subsidies and special enrollment periods."},
+                {"title": "Medicare", "text": "Medicare Advantage, Supplement (Medigap) and Part D prescription plans."},
+                {"title": "Medicaid & CHIP", "text": "Eligibility checks and application assistance for low-cost coverage."},
+                {"title": "Small Business Group Plans", "text": "Affordable group health, dental and vision for your employees."},
+                {"title": "Dental & Vision", "text": "Stand-alone dental and vision plans for individuals and families."},
+                {"title": "Short-Term & Supplemental", "text": "Accident, critical illness and short-term medical options."},
+            ],
+        },
+    },
+    "contact": {
+        "title": "Contact Us",
+        "content": {
+            "heading": "Contact us",
+            "intro": "Call, email or visit our office. The fastest way to get help is to book a consultation online.",
+            "body": "Walk-ins are welcome during office hours, but appointments are served first.",
+        },
+    },
+    "faq": {
+        "title": "FAQ",
+        "content": {
+            "heading": "Frequently asked questions",
+            "intro": "Can't find your answer? Book a free consultation and ask us directly.",
+            "items": [
+                {"q": "Does it cost anything to work with a broker?", "a": "No. Brokers are paid by the insurance companies, and plan prices are the same whether you enroll with us or on your own."},
+                {"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."},
+                {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."},
+                {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."},
+            ],
+        },
+    },
+    "booking": {
+        "title": "Book an Appointment",
+        "content": {
+            "heading": "Book a consultation",
+            "intro": "Choose a date and time that works for you. A broker will confirm your request by email.",
+            "body": "**Before your appointment**, upload your ID and income documents in your portal so we can prepare quotes in advance.",
+        },
+    },
+}
+
+DEFAULT_EMAIL_TEMPLATES = [
+    ("verify_email", "Email verification", 0,
+     "Confirm your email for {{agency_name}}",
+     "Hi {{first_name}},\n\nWelcome to {{agency_name}}! Please confirm your email address to finish setting up your account:\n\n[Confirm my email]({{verify_link}})\n\nThis link expires in 48 hours. If you did not create an account, you can ignore this email."),
+    ("password_reset", "Password reset", 0,
+     "Reset your {{agency_name}} password",
+     "Hi {{first_name}},\n\nWe received a request to reset your password. Use the link below to choose a new one:\n\n[Reset my password]({{reset_link}})\n\nThis link expires in {{expires_hours}} hours. If you did not ask for this, you can ignore this email and your password will not change."),
+    ("account_setup", "Staff account setup", 0,
+     "Your {{agency_name}} account is ready",
+     "Hi {{first_name}},\n\nAn account was created for you on the {{agency_name}} portal. Set your password with the link below:\n\n[Set my password]({{reset_link}})\n\nThis link expires in {{expires_hours}} hours."),
+    ("appointment_requested", "New appointment request (to customer)", 0,
+     "We received your appointment request",
+     "Hi {{first_name}},\n\nThanks for requesting a consultation with {{agency_name}}. Here are the details:\n\n- **Date:** {{appointment_date}}\n- **Time:** {{appointment_time}}\n- **Type:** {{appointment_type}}\n\nA broker will review your request and send a confirmation shortly. You can check the status anytime in [your portal]({{portal_link}})."),
+    ("staff_new_request", "New appointment request (to staff)", 0,
+     "New appointment request: {{customer_name}}",
+     "A new consultation was requested.\n\n- **Customer:** {{customer_name}} ({{customer_email}})\n- **Date:** {{appointment_date}} at {{appointment_time}}\n- **Type:** {{appointment_type}}\n- **Comments:** {{comments}}\n\n[Review the request]({{staff_link}})"),
+    ("appointment_confirmed", "Appointment confirmation", 0,
+     "Your appointment is confirmed for {{appointment_date}}",
+     "Hi {{first_name}},\n\nYour consultation is **confirmed**.\n\n- **Date:** {{appointment_date}}\n- **Time:** {{appointment_time}}\n- **Type:** {{appointment_type}}\n- **Broker:** {{broker_name}}\n- **Where:** {{location}}\n\n{{staff_message}}\n\nPlease upload any documents you have not sent yet in [your portal]({{portal_link}}). A calendar invite is attached."),
+    ("appointment_reminder", "Appointment reminder", 1,
+     "Reminder: your appointment on {{appointment_date}}",
+     "Hi {{first_name}},\n\nThis is a friendly reminder of your consultation with {{agency_name}}.\n\n- **Date:** {{appointment_date}}\n- **Time:** {{appointment_time}}\n- **Type:** {{appointment_type}}\n- **Where:** {{location}}\n\nNeed to change it? Call us at {{agency_phone}} or visit [your portal]({{portal_link}})."),
+    ("appointment_rescheduled", "Appointment rescheduled", 0,
+     "Your appointment has been rescheduled",
+     "Hi {{first_name}},\n\nYour consultation has been moved.\n\n- **Previous time:** {{old_appointment}}\n- **New date:** {{appointment_date}}\n- **New time:** {{appointment_time}}\n- **Type:** {{appointment_type}}\n\n{{staff_message}}\n\nIf the new time does not work for you, call us at {{agency_phone}}."),
+    ("appointment_cancelled", "Appointment cancelled", 0,
+     "Your appointment on {{appointment_date}} was cancelled",
+     "Hi {{first_name}},\n\nYour consultation on {{appointment_date}} at {{appointment_time}} has been cancelled.\n\n{{staff_message}}\n\nYou can book a new time anytime in [your portal]({{portal_link}})."),
+    ("appointment_rejected", "Appointment request declined", 0,
+     "About your appointment request",
+     "Hi {{first_name}},\n\nUnfortunately we can't accommodate your request for {{appointment_date}} at {{appointment_time}}.\n\n{{staff_message}}\n\nPlease [choose another time]({{portal_link}}) or call us at {{agency_phone}}."),
+    ("missing_documents", "Missing document request", 1,
+     "Documents needed for your health insurance application",
+     "Hi {{first_name}},\n\nTo continue with your health insurance application, we still need the following documents:\n\n{{missing_documents}}\n\nYou can upload them securely in [your portal]({{portal_link}}). If you have any questions, call us at {{agency_phone}}.\n\nThank you,\n{{staff_name}}"),
+    ("follow_up", "Follow-up", 1,
+     "Following up on your consultation",
+     "Hi {{first_name}},\n\nThank you for meeting with us. I wanted to follow up on our conversation and see if you have any questions about the plans we discussed.\n\nReply to this email or call {{agency_phone}} anytime.\n\nBest regards,\n{{staff_name}}\n{{agency_name}}"),
+]
+
+
+def init_db(app):
+    conn = connect(app.config["DATABASE"])
+    try:
+        conn.executescript(SCHEMA)
+        for key, value in DEFAULT_SETTINGS.items():
+            conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", (key, json.dumps(value)))
+        for slug, page in DEFAULT_PAGES.items():
+            conn.execute(
+                "INSERT OR IGNORE INTO pages(slug, title, content, updated_at) VALUES (?, ?, ?, ?)",
+                (slug, page["title"], json.dumps(page["content"]), utcnow_str()),
+            )
+        for key, name, staff_can_send, subject, body in DEFAULT_EMAIL_TEMPLATES:
+            conn.execute(
+                "INSERT OR IGNORE INTO email_templates(key, name, subject, body, staff_can_send, updated_at) VALUES (?,?,?,?,?,?)",
+                (key, name, subject, body, staff_can_send, utcnow_str()),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init_app(app):
+    app.teardown_appcontext(close_db)
+    init_db(app)

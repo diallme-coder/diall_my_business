@@ -1,0 +1,20 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+<section class="section">
+  <div class="container narrow">
+    <div class="steps">
+      <div class="step"><span>1</span><h3>Create your free account</h3><p>It keeps your appointments and documents private and in one place.</p></div>
+      <div class="step"><span>2</span><h3>Pick a date and time</h3><p>Choose in-person, phone call or video meeting.</p></div>
+      <div class="step"><span>3</span><h3>Get your confirmation</h3><p>We email you a confirmation and a reminder the day before.</p></div>
+    </div>
+    {% if c.body %}<div class="panel prose">{{ c.body|md }}</div>{% endif %}
+    <div class="center mt-lg">
+      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create account &amp; book</a>
+      <p class="muted mt-sm">Already have an account? <a href="{{ url_for('auth.login', next=url_for('customer.book')) }}">Sign in</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

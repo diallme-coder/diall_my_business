@@ -1,0 +1,15 @@
+{% extends "portal_layout.html" %}
+{% block page_title %}Verify your email{% endblock %}
+{% block content %}
+<div class="panel narrow-panel center">
+  {% if current_user.email_verified %}
+    <h2>Your email is verified ✓</h2>
+    <p class="muted">You're all set.</p>
+  {% else %}
+    <h2>Check your inbox</h2>
+    <p>We sent a confirmation link to <strong>{{ current_user.email }}</strong>. Click it to verify your email address.</p>
+    <form method="post">{{ csrf() }}<button class="btn btn-primary" type="submit">Resend confirmation email</button></form>
+    <p class="small muted mt">Wrong email? Update it by contacting {{ site.contact_phone }}.</p>
+  {% endif %}
+</div>
+{% endblock %}

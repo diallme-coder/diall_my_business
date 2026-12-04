@@ -1,0 +1,12 @@
+{% extends "auth/layout.html" %}
+{% block title %}Choose a new password · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<h1>Choose a new password</h1>
+<form method="post" class="form">
+  {{ csrf() }}
+  <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="10" autofocus>
+    <small class="hint">At least 10 characters with a letter and a number.</small></label>
+  <label>Confirm password<input type="password" name="confirm_password" autocomplete="new-password" required></label>
+  <button class="btn btn-primary btn-block" type="submit">Save password</button>
+</form>
+{% endblock %}

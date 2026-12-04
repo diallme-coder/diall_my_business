@@ -1,0 +1,128 @@
+/* Small progressive enhancements. Every page works without JavaScript except the slot picker. */
+(function () {
+  "use strict";
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  // Dismiss flash messages
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-dismiss]");
+    if (btn) btn.parentElement.remove();
+  });
+
+  // Confirm dangerous actions
+  $$("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      if (!window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+    });
+  });
+
+  // Public mobile menu
+  var navToggle = $("[data-nav-toggle]");
+  if (navToggle) navToggle.addEventListener("click", function () {
+    var nav = $("[data-nav]");
+    var open = nav.classList.toggle("open");
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  // Portal mobile sidebar
+  var sideToggle = $("[data-sidebar-toggle]");
+  var sidebar = $("[data-sidebar]"), backdrop = $("[data-sidebar-backdrop]");
+  function closeSide() { sidebar.classList.remove("open"); backdrop.classList.remove("open"); }
+  if (sideToggle) {
+    sideToggle.addEventListener("click", function () { sidebar.classList.add("open"); backdrop.classList.add("open"); });
+    backdrop.addEventListener("click", closeSide);
+  }
+
+  // Booking: date strip + time slots
+  var booking = $("[data-booking]");
+  if (booking) {
+    var slotsBox = $("[data-slots]", booking), startInput = $("[data-start]", booking);
+    var summary = $("[data-summary]", booking), submit = $("[data-submit]", booking);
+    var chosenDay = null, chosenLabel = "";
+    function updateSummary() {
+      var type = $("input[name=appt_type]:checked", booking);
+      var typeLabel = type ? type.closest("label").querySelector("strong").textContent : "";
+      if (startInput.value && chosenDay) {
+        summary.hidden = false;
+        summary.textContent = "Requesting: " + typeLabel + " on " + chosenDay + " at " + chosenLabel;
+      } else { summary.hidden = true; }
+      if (submit) submit.disabled = !startInput.value;
+    }
+    function loadSlots(btn) {
+      $$(".day-btn", booking).forEach(function (b) { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
+      btn.classList.add("on"); btn.setAttribute("aria-checked", "true");
+      var d = new Date(btn.getAttribute("data-day") + "T12:00:00");
+      chosenDay = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      startInput.value = ""; updateSummary();
+      slotsBox.innerHTML = '<p class="muted">Loading times…</p>';
+      fetch(booking.getAttribute("data-slots-url") || "/portal/api/slots?date=" + btn.getAttribute("data-day"), { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          slotsBox.innerHTML = "";
+          if (!data.slots.length) { slotsBox.innerHTML = '<p class="muted">No times left on this day. Please pick another date.</p>'; return; }
+          data.slots.forEach(function (s) {
+            var b = document.createElement("button");
+            b.type = "button"; b.className = "slot-btn"; b.textContent = s.label;
+            b.addEventListener("click", function () {
+              $$(".slot-btn", slotsBox).forEach(function (x) { x.classList.remove("on"); });
+              b.classList.add("on"); startInput.value = s.value; chosenLabel = s.label; updateSummary();
+            });
+            slotsBox.appendChild(b);
+          });
+        })
+        .catch(function () { slotsBox.innerHTML = '<p class="muted">Could not load times. Please refresh the page.</p>'; });
+    }
+    $$(".day-btn", booking).forEach(function (btn) { btn.addEventListener("click", function () { loadSlots(btn); }); });
+    $$("input[name=appt_type]", booking).forEach(function (r) { r.addEventListener("change", updateSummary); });
+    var first = $(".day-btn", booking);
+    if (first) loadSlots(first);
+    booking.addEventListener("submit", function (e) {
+      if (!startInput.value) { e.preventDefault(); alert("Please choose a date and time."); }
+    });
+  }
+
+  // Upload dropzone: show chosen file names, drag highlight
+  $$("[data-dropzone]").forEach(function (zone) {
+    var input = $("input[type=file]", zone), out = $("[data-dz-files]", zone);
+    input.addEventListener("change", function () {
+      out.textContent = Array.prototype.map.call(input.files, function (f) { return f.name; }).join(", ");
+    });
+    ["dragenter", "dragover"].forEach(function (ev) { zone.addEventListener(ev, function () { zone.classList.add("drag"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { zone.addEventListener(ev, function () { zone.classList.remove("drag"); }); });
+  });
+
+  // CMS repeaters: add / remove rows and renumber field names before saving
+  $$("[data-repeater]").forEach(function (rep) {
+    var name = rep.getAttribute("data-repeater"), rows = $("[data-rows]", rep), tpl = $("[data-row-template]", rep);
+    $("[data-add-row]", rep).addEventListener("click", function () {
+      rows.appendChild(tpl.content.cloneNode(true));
+      renumber();
+      var last = rows.lastElementChild; if (last) { var f = $("input, textarea", last); if (f) f.focus(); }
+    });
+    rep.addEventListener("click", function (e) {
+      if (e.target.closest("[data-remove-row]")) { e.target.closest(".repeat-row").remove(); renumber(); }
+    });
+    function renumber() {
+      $$(".repeat-row", rows).forEach(function (row, i) {
+        $$("[data-name]", row).forEach(function (f) { f.name = name + "-" + i + "-" + f.getAttribute("data-name"); });
+      });
+    }
+    renumber();
+  });
+
+  // Staff/admin form: show permissions only for staff role
+  var roleSelect = $("[data-role]"), perms = $("[data-perms]");
+  if (roleSelect && perms) {
+    var sync = function () { perms.style.display = roleSelect.value === "staff" ? "" : "none"; };
+    roleSelect.addEventListener("change", sync); sync();
+  }
+
+  // Copy placeholder chips
+  $$("[data-copy]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(chip.getAttribute("data-copy"));
+      var old = chip.textContent; chip.textContent = "Copied!"; setTimeout(function () { chip.textContent = old; }, 900);
+    });
+  });
+})();

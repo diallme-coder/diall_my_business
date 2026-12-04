@@ -1,0 +1,38 @@
+{% extends "portal_layout.html" %}
+{% block title %}Profile · {{ site.agency_name }}{% endblock %}
+{% block page_title %}My profile{% endblock %}
+{% block content %}
+<form method="post" class="panel form">
+  {{ csrf() }}
+  <h2>Personal information</h2>
+  <div class="grid-2">
+    <label>First name<input name="first_name" value="{{ form.first_name }}" required></label>
+    <label>Last name<input name="last_name" value="{{ form.last_name }}" required></label>
+    <label>Email<input value="{{ current_user.email }}" disabled><small class="hint">Contact us to change your email.</small></label>
+    <label>Phone<input type="tel" name="phone" value="{{ form.phone }}"></label>
+  </div>
+  {% if current_user.role == 'customer' %}
+  <div class="grid-2">
+    <label>Date of birth<input type="date" name="date_of_birth" value="{{ form.date_of_birth }}"></label>
+    <label>Preferred language
+      <select name="preferred_language">{% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}<option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  </div>
+  <label>Street address<input name="address" value="{{ form.address }}" autocomplete="street-address"></label>
+  <div class="grid-3">
+    <label>City<input name="city" value="{{ form.city }}"></label>
+    <label>State<input name="state" value="{{ form.state }}" maxlength="30"></label>
+    <label>ZIP code<input name="zip" value="{{ form.zip }}" maxlength="10"></label>
+  </div>
+  <h2 class="mt">Coverage details</h2>
+  <div class="grid-3">
+    <label>Household size<input name="household_size" value="{{ form.household_size }}" inputmode="numeric"></label>
+    <label>Preferred contact
+      <select name="preferred_contact">{% for v,l in [('email','Email'),('phone','Phone'),('text','Text message')] %}<option value="{{ v }}" {% if form.preferred_contact == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Current coverage<input name="current_coverage" value="{{ form.current_coverage }}" placeholder="e.g. None, Employer, Medicaid"></label>
+  </div>
+  {% else %}
+    <label>Job title<input name="title" value="{{ form.title }}" placeholder="e.g. Licensed Health Insurance Broker"></label>
+  {% endif %}
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save profile</button></div>
+</form>
+{% endblock %}

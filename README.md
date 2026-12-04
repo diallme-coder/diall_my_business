@@ -1,1 +1,136 @@
-# diall_my_business
+# Health Insurance Broker Portal
+
+A web application for a health insurance brokerage. It manages appointments, customer information, document collection and communications, with three roles:
+
+| Role | What they can do |
+|---|---|
+| **Customer** | Register, verify email, reset password, edit profile, book consultations (in-person / phone / video), upload documents, see upcoming appointments and history, get notifications |
+| **Broker / Staff** | Dashboard (today, upcoming, pending requests, customer activity), approve / decline / reschedule / complete appointments, consultation notes, customer files and documents, customer notes, email customers with templates, connect Google or Outlook calendar |
+| **Administrator** | Everything above, plus create staff accounts, manage customers, disable users, reset passwords, assign permissions, audit log, email log, website editor (CMS), logo / colors / 4 themes, email templates, booking hours |
+
+Built with **Python 3.11+, Flask and SQLite**. The only libraries are Flask, gunicorn, tzdata and python-dotenv.
+
+---
+
+## Run it on your computer
+
+```bash
+git clone https://github.com/diallme-coder/diall_my_business.git
+cd diall_my_business
+python -m venv .venv
+# Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # Windows: copy .env.example .env
+```
+
+Edit `.env`: set `SECRET_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Then:
+
+```bash
+python wsgi.py
+```
+
+Open http://localhost:5000 and sign in with your admin email.
+
+**Want sample data?** Run `flask --app wsgi seed-demo`. It creates these accounts, all with the password `Demo12345!`:
+`admin@demo.test`, `broker@demo.test`, `broker2@demo.test`, `maria@demo.test`, `james@demo.test` and `sophie@demo.test`. It also creates sample appointments.
+
+With `MAIL_MODE=console`, emails are not sent. They are printed in the terminal and shown in **Admin → Email log**, so you can test the full flow (including the verification link) without an email account.
+
+### Tests
+
+```bash
+pip install pytest
+python -m pytest -q
+```
+
+There are 17 end-to-end tests. They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+
+---
+
+## Features in detail
+
+### Appointments
+- Customers pick a type, then a date and an open time slot. Slots come from the **Booking & settings** hours, minimum notice, holidays and appointment length.
+- A slot stays available until it has as many requests as there are active brokers.
+- Staff **approve** (assign a broker, add a location or video link), **decline**, **reschedule**, **cancel**, **mark completed** and add **consultation notes**. Customers can cancel their own upcoming appointments.
+
+### Automatic emails
+| Event | Email |
+|---|---|
+| Customer books | "We received your request" to the customer; an alert to staff (in-app, and optionally to a shared inbox) |
+| Approved | Confirmation with an `.ics` calendar invite |
+| 24 hours before | Reminder, sent once by the built-in scheduler |
+| Rescheduled / cancelled / declined | Matching notice |
+| Account | Email verification, password reset, staff account setup |
+
+Staff can also send **appointment reminders**, **missing document requests** (they tick which documents are missing) and **follow-ups** from a customer's file. Admins can edit the wording of every template.
+
+### Documents
+The upload categories are Government ID, health insurance, immigration, income verification and additional documents. Files are stored privately outside the web folder with random names. Only the customer and staff with the *documents* permission can open them, and every staff view is audit-logged.
+
+### Audit log
+Every sign-in (including failed ones), appointment change, user or permission change, document upload or view, email and website edit is recorded. Each entry has the **username, date, time, IP address and action performed**. You can filter by category, user, action, IP and date range, and export to CSV.
+
+### Website CMS & themes
+Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Logo, colors & themes** you can upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
+
+### Permissions
+Administrators have everything. Each staff account gets any of these permissions: manage appointments, view customers, view documents, email customers, manage customer accounts, edit the website and view the audit log.
+
+---
+
+## Calendar integration (Google & Outlook)
+
+Each broker connects their own calendar under **Calendar sync**. Approved appointments then appear on it automatically, rescheduling updates the event, and cancelling removes it.
+
+**Google Calendar**
+1. In Google Cloud Console, create a project and enable the **Google Calendar API**.
+2. Set up the OAuth consent screen and add the scope `.../auth/calendar.events`.
+3. Create an **OAuth client ID** of type *Web application*. Add the redirect URI `https://YOUR-DOMAIN/staff/calendar/callback/google`.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Microsoft Outlook / Microsoft 365**
+1. In Microsoft Entra ID, go to **App registrations → New registration**.
+2. Add a *Web* redirect URI: `https://YOUR-DOMAIN/staff/calendar/callback/microsoft`.
+3. Under API permissions, add the delegated permissions **Calendars.ReadWrite**, **User.Read** and **offline_access**.
+4. Create a client secret. Set `MS_CLIENT_ID`, `MS_CLIENT_SECRET` and `MS_TENANT` (use `common`, or your tenant ID to limit access to your organization).
+
+`PUBLIC_BASE_URL` must match the domain you registered. The exact redirect URLs are also shown to admins on the Calendar sync page.
+
+## Sending real email
+
+Set `MAIL_MODE=smtp` and the SMTP settings. Examples:
+- **Microsoft 365:** `smtp.office365.com`, port 587, STARTTLS
+- **Google Workspace:** `smtp.gmail.com`, port 587, with an app password
+- **SendGrid, Brevo or Mailgun:** use their SMTP host, user and key
+
+## Deploy
+
+**Render** (recommended; `render.yaml` is included): create a new *Blueprint* from this repository and fill in the secret values. It attaches a persistent disk at `/var/data` for the database and documents. A disk needs a paid instance; without one, data is lost on every deploy.
+
+**Any Linux server:** run `gunicorn wsgi:app` behind Nginx with HTTPS. Set `PROXY_COUNT=1`, `SESSION_COOKIE_SECURE=1` and `DATA_DIR` to a backed-up folder.
+
+**Reminders:** the scheduler runs inside the web process every 5 minutes, and duplicate sends are prevented. If you prefer cron, set `ENABLE_SCHEDULER=0` and run `flask --app wsgi send-reminders` every 10 minutes.
+
+## Security notes
+- Passwords are hashed with scrypt. Login locks after 5 failed attempts, every form has CSRF protection, and changing a password or disabling an account ends all open sessions.
+- Customer documents can include immigration and income records. Use HTTPS, encrypt and back up the data disk, and limit the *documents* permission to people who need it.
+- If you will handle protected health information, review HIPAA requirements and sign Business Associate Agreements with your hosting and email providers.
+- Calendar tokens are stored in the database, so protect the data folder like any other credentials.
+
+## Project layout
+```
+broker/
+  __init__.py        app factory, CLI commands
+  config.py          settings from environment variables
+  db.py              SQLite schema and default content
+  core.py            themes, settings, audit log, notifications, text formatting
+  security.py        auth, sessions, CSRF, permissions, tokens
+  appointments.py    slots and every status change (emails, audit, calendar)
+  emails.py          templates, HTML layout, SMTP delivery, .ics invites
+  calendar_sync.py   Google Calendar + Microsoft Graph
+  scheduler.py       24-hour reminder job
+  views/             public, auth, customer, staff, admin routes
+  templates/ static/
+tests/test_app.py
+```

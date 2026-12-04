@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import flashes, csrf %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <aside class="auth-side">
+    <a class="brand brand-light" href="{{ url_for('public.home') }}">
+      {% if site.logo %}<img src="{{ site.logo }}" alt="{{ site.agency_name }}" class="brand-logo brand-logo-light">{% else %}<span class="brand-name">{{ site.agency_name }}</span>{% endif %}
+    </a>
+    <div>
+      <h2>Your health coverage, organized.</h2>
+      <ul class="check-list">
+        <li>Book consultations in person, by phone or video</li>
+        <li>Upload documents securely</li>
+        <li>Get confirmations and reminders by email</li>
+      </ul>
+    </div>
+    <p class="small muted-light">{{ site.license_text }}</p>
+  </aside>
+  <main class="auth-main">
+    <div class="auth-card">
+      {{ flashes() }}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

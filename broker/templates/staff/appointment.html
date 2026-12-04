@@ -1,0 +1,144 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import status_badge, appt_type %}
+{% block title %}Appointment #{{ appt.id }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Appointment #{{ appt.id }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('staff.appointments') }}">← Appointments</a></p>
+<div class="grid-main">
+  <div>
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>{{ appt.c_first }} {{ appt.c_last }}</h2><p class="muted">{{ appt.start_at|date }} · {{ appt.start_at|time }}</p></div>
+        {{ status_badge(appt.status) }}
+      </div>
+      <dl class="details">
+        <dt>Type</dt><dd>{{ appt_type(appt.appt_type) }}</dd>
+        <dt>Topic</dt><dd>{{ appt.topic or '—' }}</dd>
+        <dt>Customer comments</dt><dd>{{ appt.customer_comments or '—' }}</dd>
+        <dt>Broker</dt><dd>{{ (appt.b_first ~ ' ' ~ appt.b_last) if appt.b_first else 'Not assigned' }}</dd>
+        {% if appt.location %}<dt>Location</dt><dd>{{ appt.location }}</dd>{% endif %}
+        {% if appt.meeting_link %}<dt>Meeting link</dt><dd><a href="{{ appt.meeting_link }}" target="_blank" rel="noopener">{{ appt.meeting_link }}</a></dd>{% endif %}
+        {% if appt.staff_message %}<dt>Message to customer</dt><dd>{{ appt.staff_message }}</dd>{% endif %}
+        <dt>Calendar</dt><dd>
+          {% if appt.google_event_id %}<span class="badge badge-confirmed">Google Calendar</span>{% endif %}
+          {% if appt.ms_event_id %}<span class="badge badge-confirmed">Outlook</span>{% endif %}
+          {% if not appt.google_event_id and not appt.ms_event_id %}<span class="muted">Not on a connected calendar</span>{% endif %}
+        </dd>
+        <dt>Requested</dt><dd>{{ appt.created_at|datetime }}</dd>
+      </dl>
+    </section>
+
+    {% if appt.status == 'pending' %}
+    <section class="panel action-panel">
+      <h2>Approve request</h2>
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form">
+        {{ csrf() }}<input type="hidden" name="action" value="approve">
+        <div class="grid-2">
+          <label>Assign broker
+            <select name="broker_id">{% for b in brokers %}<option value="{{ b.id }}" {% if b.id == current_user.id %}selected{% endif %}>{{ b.first_name }} {{ b.last_name }}</option>{% endfor %}</select></label>
+          {% if appt.appt_type == 'in_person' %}
+            <label>Location<input name="location" value="{{ site.office_location }}"></label>
+          {% elif appt.appt_type == 'video' %}
+            <label>Video meeting link<input type="url" name="meeting_link" placeholder="https://meet.google.com/… or Teams/Zoom link"></label>
+          {% else %}
+            <label>Phone number we'll call<input value="{{ customer.phone or 'Not provided' }}" disabled></label>
+          {% endif %}
+        </div>
+        <label>Message to customer <span class="muted">(optional, included in the confirmation email)</span><textarea name="message" rows="2"></textarea></label>
+        <div class="form-actions"><button class="btn btn-success" type="submit">✓ Approve &amp; send confirmation</button></div>
+      </form>
+      <details class="mt">
+        <summary class="danger-text">Decline this request</summary>
+        <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form mt-sm">
+          {{ csrf() }}<input type="hidden" name="action" value="reject">
+          <label>Reason (sent to the customer)<textarea name="message" rows="2" placeholder="e.g. That time is no longer available, please choose another."></textarea></label>
+          <button class="btn btn-danger" type="submit">Decline request</button>
+        </form>
+      </details>
+    </section>
+    {% endif %}
+
+    {% if appt.status in ('pending', 'confirmed') %}
+    <section class="panel">
+      <h2>Reschedule</h2>
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form">
+        {{ csrf() }}<input type="hidden" name="action" value="reschedule">
+        <div class="grid-2">
+          <label>New date &amp; time ({{ site.timezone.replace('_', ' ') }})<input type="datetime-local" name="new_start" value="{{ local_value }}" required></label>
+          {% if appt.status == 'confirmed' %}
+          <label>Broker<select name="broker_id">{% for b in brokers %}<option value="{{ b.id }}" {% if b.id == appt.broker_id %}selected{% endif %}>{{ b.first_name }} {{ b.last_name }}</option>{% endfor %}</select></label>
+          {% endif %}
+        </div>
+        <label>Message to customer <span class="muted">(optional)</span><textarea name="message" rows="2"></textarea></label>
+        <button class="btn btn-primary" type="submit">Reschedule &amp; notify customer</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <h2>Consultation notes</h2>
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form">
+        {{ csrf() }}<input type="hidden" name="action" value="note">
+        <textarea name="note" rows="3" placeholder="Plans discussed, quotes, next steps… (internal, not visible to the customer)" required></textarea>
+        <div class="form-actions"><button class="btn btn-light" type="submit">Add note</button></div>
+      </form>
+      {% for n in notes %}
+        <div class="note"><div class="note-meta"><strong>{{ n.first_name }} {{ n.last_name }}</strong> · {{ n.created_at|datetime }}</div><div class="pre">{{ n.body }}</div></div>
+      {% else %}<p class="muted small">No notes yet.</p>{% endfor %}
+    </section>
+  </div>
+
+  <aside>
+    {% if appt.status == 'confirmed' %}
+    <section class="panel">
+      <h3>Actions</h3>
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form">
+        {{ csrf() }}<input type="hidden" name="action" value="complete">
+        <textarea name="note" rows="2" placeholder="Outcome note (optional)"></textarea>
+        <button class="btn btn-success btn-block" type="submit">Mark as completed</button>
+      </form>
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="mt-sm">
+        {{ csrf() }}<input type="hidden" name="action" value="remind"><button class="btn btn-light btn-block" type="submit">Send reminder email</button></form>
+      {% if connections %}
+      <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="mt-sm">
+        {{ csrf() }}<input type="hidden" name="action" value="sync"><button class="btn btn-light btn-block" type="submit">Re-sync broker calendar</button></form>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if appt.status in ('pending','confirmed') %}
+    <section class="panel">
+      <details>
+        <summary class="danger-text">Cancel appointment</summary>
+        <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form mt-sm" data-confirm="Cancel this appointment and notify the customer?">
+          {{ csrf() }}<input type="hidden" name="action" value="cancel">
+          <label>Reason (sent to the customer)<textarea name="message" rows="2"></textarea></label>
+          <button class="btn btn-danger btn-block" type="submit">Cancel appointment</button>
+        </form>
+      </details>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <h3>Customer</h3>
+      <p><strong>{{ customer.first_name }} {{ customer.last_name }}</strong><br>
+        <a href="mailto:{{ customer.email }}">{{ customer.email }}</a><br>
+        {% if customer.phone %}<a href="tel:{{ customer.phone }}">{{ customer.phone }}</a><br>{% endif %}
+        <span class="small muted">Language: {{ customer.preferred_language }}</span></p>
+      <div class="btn-row">
+        {% if has_perm('customers') %}<a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=customer.id) }}">Profile</a>{% endif %}
+        {% if has_perm('email') %}<a class="btn btn-light btn-sm" href="{{ url_for('staff.email_customer', cid=customer.id) }}">Email</a>{% endif %}
+      </div>
+    </section>
+    {% if has_perm('documents') %}
+    <section class="panel">
+      <h3>Documents ({{ docs|length }})</h3>
+      {% if docs %}<ul class="mini-list">{% for d in docs %}<li><a href="{{ url_for('customer.document_file', doc_id=d.id) }}" target="_blank" rel="noopener"><strong>{{ d.original_name }}</strong><span>{{ DOC_CATEGORIES.get(d.category) }}</span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted small">No documents uploaded.</p>{% endif %}
+    </section>
+    {% endif %}
+    <section class="panel">
+      <h3>History</h3>
+      <ul class="activity">{% for e in history %}<li><span class="act-dot act-{{ e.category }}"></span><div><span>{{ e.action.replace('_', ' ')|capitalize }}</span> <small class="muted">by {{ e.username }} · {{ e.created_at|ago }}</small></div></li>{% else %}<li class="muted small">No history.</li>{% endfor %}</ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

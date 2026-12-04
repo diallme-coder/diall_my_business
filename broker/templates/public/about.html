@@ -1,0 +1,12 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+<section class="section">
+  <div class="container {{ 'split' if c.image else 'narrow' }}">
+    <div class="prose">{{ c.body|md }}</div>
+    {% if c.image %}<img class="rounded-img" src="{{ c.image }}" alt="">{% endif %}
+  </div>
+</section>
+{% endblock %}

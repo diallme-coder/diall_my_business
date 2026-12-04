@@ -1,0 +1,50 @@
+{% extends "portal_layout.html" %}
+{% block title %}Settings · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Booking &amp; settings{% endblock %}
+{% block content %}
+<form method="post" class="form">
+  {{ csrf() }}
+  <section class="panel">
+    <h2>Booking hours</h2>
+    <p class="muted">Customers can request any open time slot inside these hours. Several customers can request the same slot, up to the number of active brokers.</p>
+    <div class="hours">
+      {% set names = {'mon':'Monday','tue':'Tuesday','wed':'Wednesday','thu':'Thursday','fri':'Friday','sat':'Saturday','sun':'Sunday'} %}
+      {% for d in days %}{% set h = site.business_hours.get(d) %}
+        <div class="hours-row">
+          <label class="check"><input type="checkbox" name="{{ d }}_open_flag" value="1" {% if h %}checked{% endif %}> {{ names[d] }}</label>
+          <input type="time" name="{{ d }}_open" value="{{ h.open if h else '09:00' }}" aria-label="{{ names[d] }} opening time">
+          <span class="muted">to</span>
+          <input type="time" name="{{ d }}_close" value="{{ h.close if h else '17:00' }}" aria-label="{{ names[d] }} closing time">
+        </div>
+      {% endfor %}
+    </div>
+    <div class="grid-3 mt">
+      <label>Appointment length (minutes)<input type="number" name="slot_minutes" min="10" max="240" step="5" value="{{ site.slot_minutes }}"></label>
+      <label>Minimum notice (hours)<input type="number" name="min_notice_hours" min="0" max="336" value="{{ site.min_notice_hours }}"></label>
+      <label>Book up to (days ahead)<input type="number" name="max_days_ahead" min="1" max="365" value="{{ site.max_days_ahead }}"></label>
+    </div>
+    <label>Closed dates (holidays) <span class="muted">YYYY-MM-DD, separated by commas</span>
+      <textarea name="closed_dates" rows="2" placeholder="2026-12-25, 2027-01-01">{{ site.closed_dates|join(', ') }}</textarea></label>
+    <label>Time zone<select name="timezone">{% for z in zones %}<option {% if z == site.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
+  </section>
+  <section class="panel">
+    <h2>Notifications</h2>
+    <label>Send new-request alerts to this email <span class="muted">(optional, e.g. a shared office inbox)</span>
+      <input type="email" name="staff_notify_email" value="{{ site.staff_notify_email }}"></label>
+    <p class="small muted">Staff with the “Manage appointments” permission also get in-app notifications.</p>
+  </section>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>
+
+<section class="panel">
+  <h2>Integration status</h2>
+  <p class="small muted">These are configured with environment variables on the server (see README / .env.example).</p>
+  <dl class="details">
+    <dt>Email delivery</dt><dd>{% if integrations.mail_mode == 'smtp' %}<span class="ok-text">SMTP via {{ integrations.smtp_host }}</span>{% else %}<span class="danger-text">Console mode, not delivering</span>{% endif %}</dd>
+    <dt>Google Calendar</dt><dd>{{ '✓ Configured' if integrations.google else 'Not configured' }}</dd>
+    <dt>Microsoft Outlook</dt><dd>{{ '✓ Configured' if integrations.microsoft else 'Not configured' }}</dd>
+    <dt>24-hour reminders</dt><dd>{{ 'Running automatically' if integrations.scheduler else 'Disabled, run “flask send-reminders” from cron' }}</dd>
+    <dt>Public URL</dt><dd><code>{{ integrations.base_url }}</code></dd>
+  </dl>
+</section>
+{% endblock %}

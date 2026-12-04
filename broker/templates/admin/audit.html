@@ -1,0 +1,44 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}Audit log · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Audit log{% endblock %}
+{% block content %}
+<div class="panel">
+  <form class="filters" method="get">
+    <select name="category"><option value="">All activity</option>{% for k, v in categories.items() %}<option value="{{ k }}" {% if request.args.category == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <input name="user" value="{{ request.args.user or '' }}" placeholder="Username / email">
+    <input name="action" value="{{ request.args.action or '' }}" placeholder="Action (e.g. login)">
+    <input name="ip" value="{{ request.args.ip or '' }}" placeholder="IP address">
+    <label class="inline small">From <input type="date" name="from" value="{{ request.args.get('from', '') }}"></label>
+    <label class="inline small">To <input type="date" name="to" value="{{ request.args.to or '' }}"></label>
+    <button class="btn btn-light" type="submit">Filter</button>
+    <a class="btn btn-light" href="{{ url_for('admin.audit_export', **request.args) }}">⬇ Export CSV</a>
+  </form>
+  <p class="small muted">{{ total }} entr{{ 'y' if total == 1 else 'ies' }} · times shown in {{ site.timezone.replace('_', ' ') }}</p>
+  {% if rows %}
+  <div class="table-wrap"><table class="table table-dense">
+    <thead><tr><th>Username</th><th>Date</th><th>Time</th><th>IP address</th><th>Action performed</th><th>Details</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.username }}</strong>{% if r.role %}<div class="small muted">{{ r.role }}</div>{% endif %}</td>
+        <td class="nowrap">{{ r.created_at|short_date }}</td>
+        <td class="nowrap">{{ r.created_at|time_sec }}</td>
+        <td><code>{{ r.ip_address }}</code></td>
+        <td><span class="act-tag act-tag-{{ r.category }}">{{ r.action.replace('_', ' ') }}</span></td>
+        <td class="small" title="{{ r.user_agent }}">{{ r.details }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% if pages > 1 %}
+    <div class="pager">
+      {% set args = request.args.to_dict() %}
+      {% if page > 1 %}{% set _ = args.update(page=page-1) %}<a class="btn btn-light btn-sm" href="{{ url_for('admin.audit_log', **args) }}">← Newer</a>{% endif %}
+      <span class="muted small">Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}{% set _ = args.update(page=page+1) %}<a class="btn btn-light btn-sm" href="{{ url_for('admin.audit_log', **args) }}">Older →</a>{% endif %}
+    </div>
+  {% endif %}
+  {% else %}{{ empty("No activity matches these filters.") }}{% endif %}
+</div>
+{% endblock %}

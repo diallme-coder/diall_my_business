@@ -1,0 +1,30 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import status_badge, appt_type, empty, date_tile %}
+{% block title %}My appointments · {{ site.agency_name }}{% endblock %}
+{% block page_title %}My appointments{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head"><h2>Upcoming</h2><a class="btn btn-primary btn-sm" href="{{ url_for('customer.book') }}">+ Book new</a></div>
+  {% if upcoming %}
+    <ul class="appt-list">
+      {% for a in upcoming %}
+        <li><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">{{ date_tile(a.start_at) }}
+          <div class="appt-info"><strong>{{ a.start_at|date }}</strong><span>{{ a.start_at|time }} · {{ appt_type(a.appt_type) }}{% if a.b_first %} · with {{ a.b_first }} {{ a.b_last }}{% endif %}</span></div>
+          {{ status_badge(a.status) }}</a></li>
+      {% endfor %}
+    </ul>
+  {% else %}{{ empty("No upcoming appointments.", url_for('customer.book'), "Book a consultation") }}{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><h2>History</h2></div>
+  {% if past %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Date &amp; time</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for a in past %}<tr>
+        <td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td>
+        <td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>
+        <td class="right"><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">Details</a></td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}<p class="muted">No past appointments.</p>{% endif %}
+</section>
+{% endblock %}

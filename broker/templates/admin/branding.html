@@ -1,0 +1,68 @@
+{% extends "portal_layout.html" %}
+{% block title %}Branding · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Logo, colors &amp; themes{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="form">
+  {{ csrf() }}
+  <section class="panel">
+    <h2>Theme</h2>
+    <p class="muted">Pick a ready-made look. You can fine-tune the main colors below.</p>
+    <div class="theme-grid">
+      {% for key, t in themes.items() %}
+        <label class="theme-card">
+          <input type="radio" name="theme" value="{{ key }}" {% if site.theme == key %}checked{% endif %}>
+          <span class="theme-preview" style="background:{{ t.bg }};border-radius:{{ t.radius }}">
+            <span class="tp-hero" style="background:linear-gradient(135deg,{{ t.hero_from }},{{ t.hero_to }})">
+              <span class="tp-line" style="width:60%"></span><span class="tp-line" style="width:40%;opacity:.6"></span>
+              <span class="tp-btn" style="background:{{ t.accent }};border-radius:{{ t.radius }}"></span></span>
+            <span class="tp-cards"><span style="border-radius:{{ t.radius }}"></span><span style="border-radius:{{ t.radius }}"></span><span style="border-radius:{{ t.radius }}"></span></span>
+          </span>
+          <span class="theme-name" style="font-family:{{ t.font_heading }}">{{ t.name }}</span>
+          <span class="swatches"><i style="background:{{ t.primary }}"></i><i style="background:{{ t.accent }}"></i><i style="background:{{ t.bg }}"></i></span>
+        </label>
+      {% endfor %}
+    </div>
+    <div class="grid-2 mt">
+      <div class="color-field">
+        <label class="check"><input type="checkbox" name="primary_color_custom" value="1" {% if site.primary_color %}checked{% endif %}> Custom main color</label>
+        <input type="color" name="primary_color" value="{{ site.primary_color or theme.primary }}">
+      </div>
+      <div class="color-field">
+        <label class="check"><input type="checkbox" name="accent_color_custom" value="1" {% if site.accent_color %}checked{% endif %}> Custom accent (button) color</label>
+        <input type="color" name="accent_color" value="{{ site.accent_color or theme.accent }}">
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Logo &amp; name</h2>
+    <div class="grid-2">
+      <div class="image-field">
+        <span class="label-text">Logo</span>
+        {% if site.logo %}<div class="logo-preview"><img src="{{ site.logo }}" alt="Current logo"></div><label class="check"><input type="checkbox" name="logo__remove" value="1"> Remove logo (show agency name instead)</label>{% endif %}
+        <input type="file" name="logo" accept="image/*">
+        <small class="hint">PNG or SVG with a transparent background works best (about 300×80 px).</small>
+      </div>
+      <div>
+        <label>Agency name<input name="agency_name" value="{{ site.agency_name }}" required></label>
+        <label>Tagline<input name="tagline" value="{{ site.tagline }}"></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Contact information</h2>
+    <div class="grid-2">
+      <label>Phone<input name="contact_phone" value="{{ site.contact_phone }}"></label>
+      <label>Email<input type="email" name="contact_email" value="{{ site.contact_email }}"></label>
+      <label>Address<textarea name="contact_address" rows="3">{{ site.contact_address }}</textarea></label>
+      <label>Office hours (shown on website)<textarea name="office_hours_text" rows="3">{{ site.office_hours_text }}</textarea></label>
+      <label>Meeting location for in-person appointments<input name="office_location" value="{{ site.office_location }}"></label>
+      <label>License / NPN line<input name="license_text" value="{{ site.license_text }}"></label>
+    </div>
+    <label>Footer text<textarea name="footer_text" rows="2">{{ site.footer_text }}</textarea></label>
+  </section>
+  <div class="form-actions sticky-actions"><button class="btn btn-primary btn-lg" type="submit">Save &amp; publish</button>
+    <a class="btn btn-light" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View website ↗</a></div>
+</form>
+{% endblock %}

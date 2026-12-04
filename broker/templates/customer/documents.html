@@ -1,0 +1,60 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}My documents · {{ site.agency_name }}{% endblock %}
+{% block page_title %}My documents{% endblock %}
+{% block content %}
+<div class="grid-main">
+  <section class="panel">
+    <div class="panel-head"><h2>Uploaded documents</h2></div>
+    {% if docs %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody>
+          {% for d in docs %}
+            <tr>
+              <td><a href="{{ url_for('customer.document_file', doc_id=d.id) }}" target="_blank" rel="noopener" class="file-link">📄 {{ d.original_name }}</a>
+                <div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
+              <td>{{ DOC_CATEGORIES.get(d.category, d.category) }}</td>
+              <td>{{ d.created_at|short_date }}</td>
+              <td class="right">
+                <form method="post" action="{{ url_for('customer.delete_document', doc_id=d.id) }}" data-confirm="Delete {{ d.original_name }}?">{{ csrf() }}<button class="link-btn danger" type="submit">Delete</button></form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}{{ empty("You haven't uploaded any documents yet.") }}{% endif %}
+  </section>
+
+  <aside>
+    <section class="panel">
+      <h2>Upload documents</h2>
+      <form method="post" enctype="multipart/form-data" class="form" data-upload>
+        {{ csrf() }}
+        <label>Document type
+          <select name="category" required>
+            <option value="">Choose…</option>
+            {% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}{{ ' ✓' if k in have }}</option>{% endfor %}
+          </select></label>
+        <label class="dropzone" data-dropzone>
+          <input type="file" name="files" multiple required accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.doc,.docx,.txt">
+          <span class="dz-text"><strong>Choose files</strong> or drag them here<br><small>PDF, JPG, PNG, HEIC, DOC · up to {{ (config.MAX_CONTENT_LENGTH // 1048576) }} MB total</small></span>
+          <span class="dz-files" data-dz-files></span>
+        </label>
+        <label>Note <span class="muted">(optional)</span><input name="description" maxlength="300" placeholder="e.g. 2025 W-2 for both spouses"></label>
+        <button class="btn btn-primary btn-block" type="submit">Upload securely</button>
+      </form>
+      <p class="small muted mt-sm">🔒 Your files are private. Only you and authorized agency staff can see them.</p>
+    </section>
+    <section class="panel">
+      <h3>What to upload</h3>
+      <ul class="small plain-list">
+        <li><strong>Government ID:</strong> driver's license, passport or state ID</li>
+        <li><strong>Health insurance:</strong> current insurance cards, notices, plan letters</li>
+        <li><strong>Immigration:</strong> green card, work permit, visa or I-94</li>
+        <li><strong>Income:</strong> recent pay stubs, W-2, tax return or benefit letters</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

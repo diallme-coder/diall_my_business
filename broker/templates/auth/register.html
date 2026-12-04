@@ -1,0 +1,29 @@
+{% extends "auth/layout.html" %}
+{% block title %}Create account · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<h1>Create your account</h1>
+<p class="muted">Free and secure. It takes less than a minute.</p>
+<form method="post" class="form" novalidate>
+  {{ csrf() }}
+  <div class="grid-2">
+    <label>First name<input name="first_name" value="{{ form.first_name }}" autocomplete="given-name" required></label>
+    <label>Last name<input name="last_name" value="{{ form.last_name }}" autocomplete="family-name" required></label>
+  </div>
+  <label>Email<input type="email" name="email" value="{{ form.email }}" autocomplete="email" required></label>
+  <div class="grid-2">
+    <label>Phone<input type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"></label>
+    <label>Preferred language
+      <select name="preferred_language">
+        {% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}
+          <option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></label>
+  </div>
+  <label>Password<input type="password" name="password" autocomplete="new-password" required minlength="10">
+    <small class="hint">At least 10 characters with a letter and a number.</small></label>
+  <label>Confirm password<input type="password" name="confirm_password" autocomplete="new-password" required></label>
+  <label class="check"><input type="checkbox" name="consent" value="1" {% if form.consent %}checked{% endif %}>
+    <span>I agree that {{ site.agency_name }} may store my information and documents to help me with health insurance.</span></label>
+  <button class="btn btn-primary btn-block" type="submit">Create account</button>
+</form>
+<p class="center muted mt">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}

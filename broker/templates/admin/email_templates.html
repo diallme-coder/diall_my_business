@@ -1,0 +1,13 @@
+{% extends "portal_layout.html" %}
+{% block title %}Email templates · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Email templates{% endblock %}
+{% block content %}
+<div class="panel">
+  <p class="muted">These messages are sent automatically, or by staff from a customer's file. Edit the wording to match your agency.</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Template</th><th>Subject</th><th>Staff can send</th><th>Updated</th><th></th></tr></thead>
+    <tbody>{% for t in rows %}<tr><td><strong>{{ t.name }}</strong></td><td class="small">{{ t.subject }}</td><td>{{ '✓' if t.staff_can_send else '' }}</td><td class="small muted">{{ t.updated_at|ago }}</td>
+      <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('admin.email_template_edit', key=t.key) }}">Edit</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

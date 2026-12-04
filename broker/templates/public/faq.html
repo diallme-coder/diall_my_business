@@ -1,0 +1,13 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+<section class="section">
+  <div class="container narrow faq">
+    {% for item in c["items"] %}
+      <details {% if loop.first %}open{% endif %}><summary>{{ item.q }}</summary><div class="prose">{{ item.a|md }}</div></details>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

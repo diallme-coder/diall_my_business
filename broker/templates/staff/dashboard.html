@@ -1,0 +1,82 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import status_badge, appt_type, empty, date_tile %}
+{% block title %}Broker dashboard · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="welcome">
+  <div><h1>Good to see you, {{ current_user.first_name }}</h1><p class="muted">Here's what's happening at {{ site.agency_name }} today.</p></div>
+  {% if has_perm('appointments') %}<a class="btn btn-primary" href="{{ url_for('staff.appointments', status='pending', scope='all') }}">Review requests ({{ stats.pending }})</a>{% endif %}
+</div>
+
+<div class="stats">
+  <div class="stat"><span>Today's appointments</span><strong>{{ stats.today }}</strong></div>
+  <div class="stat stat-warn"><span>Pending requests</span><strong>{{ stats.pending }}</strong></div>
+  <div class="stat"><span>Confirmed next 7 days</span><strong>{{ stats.week }}</strong></div>
+  <div class="stat"><span>Customers</span><strong>{{ stats.customers }}</strong></div>
+  <div class="stat"><span>Documents this week</span><strong>{{ stats.new_docs }}</strong></div>
+</div>
+
+<div class="grid-main">
+  <div>
+    <section class="panel">
+      <div class="panel-head"><h2>Today's appointments</h2><a href="{{ url_for('staff.appointments') }}">All appointments</a></div>
+      {% if today %}
+        <ul class="appt-list">
+          {% for a in today %}
+            <li><a href="{{ url_for('staff.appointment', appt_id=a.id) }}">
+              <div class="time-tile">{{ (a.start_at|time).rsplit(' ', 1)[0] }}</div>
+              <div class="appt-info"><strong>{{ a.c_first }} {{ a.c_last }}</strong><span>{{ appt_type(a.appt_type) }} · {{ a.topic or 'Consultation' }}{% if a.b_first %} · {{ a.b_first }}{% endif %}</span></div>
+              {{ status_badge(a.status) }}</a></li>
+          {% endfor %}
+        </ul>
+      {% else %}{{ empty("No appointments scheduled for today.") }}{% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Pending appointment requests</h2>{% if stats.pending %}<span class="badge badge-pending">{{ stats.pending }} waiting</span>{% endif %}</div>
+      {% if pending %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Customer</th><th>Requested time</th><th>Type</th><th>Received</th><th></th></tr></thead>
+          <tbody>{% for a in pending %}<tr>
+            <td><strong>{{ a.c_first }} {{ a.c_last }}</strong><div class="small muted">{{ a.c_email }}</div></td>
+            <td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td><td class="muted">{{ a.created_at|ago }}</td>
+            <td class="right"><a class="btn btn-primary btn-sm" href="{{ url_for('staff.appointment', appt_id=a.id) }}">Review</a></td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}<p class="muted">No requests waiting. 🎉</p>{% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Upcoming consultations (next 7 days)</h2></div>
+      {% if upcoming %}
+        <ul class="appt-list">
+          {% for a in upcoming %}
+            <li><a href="{{ url_for('staff.appointment', appt_id=a.id) }}">{{ date_tile(a.start_at) }}
+              <div class="appt-info"><strong>{{ a.c_first }} {{ a.c_last }}</strong><span>{{ a.start_at|weekday }} {{ a.start_at|time }} · {{ appt_type(a.appt_type) }}{% if a.b_first %} · {{ a.b_first }} {{ a.b_last }}{% endif %}</span></div>
+              {{ status_badge(a.status) }}</a></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="muted">Nothing confirmed for the next 7 days yet.</p>{% endif %}
+    </section>
+  </div>
+
+  <aside>
+    <section class="panel">
+      <div class="panel-head"><h2>My next appointments</h2></div>
+      {% if mine %}
+        <ul class="mini-list">{% for a in mine %}<li><a href="{{ url_for('staff.appointment', appt_id=a.id) }}"><strong>{{ a.c_first }} {{ a.c_last }}</strong><span>{{ a.start_at|datetime }}</span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted small">No confirmed appointments assigned to you.</p>{% endif %}
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Recent customer activity</h2></div>
+      {% if activity %}
+        <ul class="activity">
+          {% for e in activity %}
+            <li><span class="act-dot act-{{ e.category }}"></span><div><strong>{{ e.username }}</strong> <span>{{ e.action.replace('_', ' ') }}</span>
+              {% if e.details %}<div class="small muted">{{ e.details|truncate(80) }}</div>{% endif %}<small class="muted">{{ e.created_at|ago }}</small></div></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="muted small">No customer activity yet.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

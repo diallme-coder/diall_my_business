@@ -1,0 +1,10 @@
+{% extends "portal_layout.html" %}
+{% block page_title %}Email{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.email_log') }}">← Email log</a></p>
+<div class="panel">
+  <dl class="details"><dt>To</dt><dd>{{ e.to_email }}</dd><dt>Subject</dt><dd>{{ e.subject }}</dd><dt>Created</dt><dd>{{ e.created_at|datetime }}</dd>
+    <dt>Status</dt><dd>{{ e.status }}{% if e.error %} — <span class="danger-text">{{ e.error }}</span>{% endif %}</dd></dl>
+  <iframe class="email-frame" sandbox srcdoc="{{ e.body_html }}" title="Email preview"></iframe>
+</div>
+{% endblock %}

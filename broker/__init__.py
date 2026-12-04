@@ -1,0 +1,179 @@
+"""Health Insurance Broker web application."""
+import os
+
+import click
+from flask import Flask, abort, g, render_template, request, send_from_directory
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from .config import Config
+
+
+def create_app(overrides=None):
+    app = Flask(__name__)
+    app.config.from_object(Config)
+    if overrides:
+        app.config.update(overrides)
+        if "DATA_DIR" in overrides:
+            for key, sub in (("DATABASE", "broker.db"), ("UPLOAD_DIR", "documents"), ("MEDIA_DIR", "media")):
+                if key not in overrides:
+                    app.config[key] = os.path.join(overrides["DATA_DIR"], sub)
+
+    for key in ("DATA_DIR", "UPLOAD_DIR", "MEDIA_DIR"):
+        os.makedirs(app.config[key], exist_ok=True)
+
+    if app.config["SECRET_KEY"].startswith("dev-only") and not app.debug and not app.config.get("TESTING"):
+        app.logger.warning("SECRET_KEY is not set. Set it before going to production.")
+
+    if app.config["PROXY_COUNT"]:
+        n = app.config["PROXY_COUNT"]
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=n, x_proto=n, x_host=n)
+
+    from . import db
+    db.init_app(app)
+
+    from . import core, security
+    from .emails import get_template  # noqa: F401
+
+    @app.before_request
+    def _before():
+        security.load_current_user()
+        security.check_csrf()
+
+    @app.after_request
+    def _headers(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith(("/portal", "/staff", "/admin", "/account")):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.context_processor
+    def _inject():
+        settings = core.get_settings()
+        user = g.get("user")
+        unread = 0
+        if user:
+            unread = db.scalar("SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0", (user["id"],))
+        return {
+            "site": settings,
+            "theme": core.theme_vars(settings),
+            "current_user": user,
+            "csrf_token": security.csrf_token,
+            "has_perm": security.has_perm,
+            "unread_count": unread,
+            "APPT_TYPES": core.APPT_TYPES,
+            "APPT_STATUSES": core.APPT_STATUSES,
+            "DOC_CATEGORIES": core.DOC_CATEGORIES,
+            "PERMISSIONS": core.PERMISSIONS,
+            "full_name": core.full_name,
+        }
+
+    # Globals are also visible inside imported macros.
+    app.jinja_env.globals.update(
+        csrf_token=security.csrf_token, has_perm=security.has_perm, full_name=core.full_name,
+        APPT_TYPES=core.APPT_TYPES, APPT_STATUSES=core.APPT_STATUSES, DOC_CATEGORIES=core.DOC_CATEGORIES,
+        PERMISSIONS=core.PERMISSIONS,
+    )
+    app.jinja_env.filters.update(
+        md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,
+        datetime=core.fmt_datetime, ago=core.time_ago,
+        mon=lambda v: core.to_local(v).strftime("%b") if v else "",
+        dom=lambda v: str(core.to_local(v).day) if v else "",
+        time_sec=lambda v: core.to_local(v).strftime("%H:%M:%S %Z") if v else "",
+        weekday=lambda v: core.to_local(v).strftime("%a") if v else "",
+        filesize=lambda n: f"{n / 1024:.0f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB",
+    )
+
+    @app.route("/media/<path:filename>")
+    def media(filename):
+        if "/" in filename or filename.startswith("."):
+            abort(404)
+        resp = send_from_directory(app.config["MEDIA_DIR"], filename, max_age=86400)
+        if filename.lower().endswith(".svg"):
+            resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        return resp
+
+    from .views import admin, auth, customer, public, staff
+    app.register_blueprint(public.bp)
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(customer.bp)
+    app.register_blueprint(staff.bp)
+    app.register_blueprint(admin.bp)
+
+    for code, title, text in (
+        (400, "Bad request", "Something about that request was not right."),
+        (403, "Access denied", "You do not have permission to view this page."),
+        (404, "Page not found", "We could not find the page you were looking for."),
+        (413, "File too large", "That file is larger than the upload limit."),
+        (500, "Something went wrong", "An unexpected error occurred. Please try again."),
+    ):
+        app.register_error_handler(code, _error_handler(code, title, text))
+
+    _register_cli(app)
+    _bootstrap_admin(app)
+
+    from .scheduler import init_scheduler
+    init_scheduler(app)
+    return app
+
+
+def _error_handler(code, title, text):
+    def handler(err):
+        message = getattr(err, "description", None) if code == 400 else None
+        return render_template("error.html", code=code, title=title, text=message or text), code
+    return handler
+
+
+def _bootstrap_admin(app):
+    """Create the first administrator from ADMIN_EMAIL / ADMIN_PASSWORD if no admin exists."""
+    email, password = app.config["ADMIN_EMAIL"], app.config["ADMIN_PASSWORD"]
+    if not (email and password):
+        return
+    from .db import connect, utcnow_str
+    from .security import hash_password
+    conn = connect(app.config["DATABASE"])
+    try:
+        if conn.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0] == 0:
+            conn.execute(
+                "INSERT OR IGNORE INTO users(email, password_hash, role, first_name, last_name, email_verified, created_at)"
+                " VALUES (?,?,?,?,?,1,?)",
+                (email.strip().lower(), hash_password(password), "admin", "Site", "Administrator", utcnow_str()),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def _register_cli(app):
+    @app.cli.command("create-admin")
+    @click.option("--email", prompt=True)
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    @click.option("--first-name", default="Site")
+    @click.option("--last-name", default="Administrator")
+    def create_admin(email, password, first_name, last_name):
+        """Create an administrator account."""
+        from .db import execute, query, utcnow_str
+        from .security import hash_password, password_problems
+        problems = password_problems(password)
+        if problems:
+            raise click.ClickException("Password needs " + ", ".join(problems))
+        if query("SELECT id FROM users WHERE email=?", (email.lower(),), one=True):
+            raise click.ClickException("A user with that email already exists.")
+        execute("INSERT INTO users(email, password_hash, role, first_name, last_name, email_verified, created_at)"
+                " VALUES (?,?,'admin',?,?,1,?)",
+                (email.strip().lower(), hash_password(password), first_name, last_name, utcnow_str()))
+        click.echo(f"Administrator {email} created.")
+
+    @app.cli.command("send-reminders")
+    def send_reminders():
+        """Send due 24-hour appointment reminders (for cron)."""
+        from .appointments import send_due_reminders
+        click.echo(f"Sent {send_due_reminders()} reminder(s).")
+
+    @app.cli.command("seed-demo")
+    def seed_demo():
+        """Create demo staff and customer accounts with sample appointments."""
+        from .demo import seed
+        for line in seed():
+            click.echo(line)

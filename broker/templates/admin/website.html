@@ -1,0 +1,21 @@
+{% extends "portal_layout.html" %}
+{% block title %}Website · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Website pages{% endblock %}
+{% block content %}
+<div class="welcome">
+  <p class="muted">Edit your website text and images. Changes are published as soon as you save; no coding needed.</p>
+  <a class="btn btn-light" href="{{ url_for('admin.branding') }}">Logo, colors &amp; themes →</a>
+</div>
+<div class="page-cards">
+  {% for p in pages %}
+    <div class="panel page-card">
+      <h3>{{ p.title }}</h3>
+      <p class="small muted">Last edited {{ p.updated_at|ago if p.updated_at else 'never' }}{% if p.editor %} by {{ p.editor }}{% endif %}</p>
+      <div class="btn-row">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('admin.page_edit', slug=p.slug) }}">Edit</a>
+        <a class="btn btn-light btn-sm" href="{{ url_for(page_urls[p.slug]) }}" target="_blank" rel="noopener">View ↗</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

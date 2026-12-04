@@ -1,0 +1,21 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+<section class="section">
+  <div class="container cards-3">
+    <div class="contact-card"><h3>Call us</h3><p><a class="big-link" href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a></p></div>
+    <div class="contact-card"><h3>Email</h3><p><a class="big-link" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p></div>
+    <div class="contact-card"><h3>Visit</h3><p>{{ site.contact_address|replace('\n', '<br>'|safe) }}</p></div>
+  </div>
+  <div class="container narrow mt-lg">
+    <div class="panel">
+      <h3>Office hours</h3>
+      <p>{{ site.office_hours_text|replace('\n', '<br>'|safe) }}</p>
+      {% if c.body %}<div class="prose">{{ c.body|md }}</div>{% endif %}
+      <a class="btn btn-primary" href="{{ url_for('public.book') }}">Book a consultation</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

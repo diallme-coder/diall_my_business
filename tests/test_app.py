@@ -1,0 +1,428 @@
+"""End-to-end tests of every workflow. Run with: python -m pytest -q"""
+import io
+import re
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from broker import create_app
+from broker.db import query
+
+
+@pytest.fixture()
+def app(tmp_path):
+    app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test", "MAIL_MODE": "console",
+                      "ADMIN_EMAIL": "admin@test.io", "ADMIN_PASSWORD": "Admin12345!", "ENABLE_SCHEDULER": False,
+                      "PUBLIC_BASE_URL": "http://localhost"})
+    return app
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def token(client):
+    with client.session_transaction() as s:
+        if "csrf" not in s:
+            s["csrf"] = "t" * 40
+        return s["csrf"]
+
+
+def post(client, url, data=None, **kw):
+    data = dict(data or {})
+    data["csrf_token"] = token(client)
+    return client.post(url, data=data, **kw)
+
+
+def login(client, email, password):
+    client.get("/login")
+    return post(client, "/login", {"email": email, "password": password})
+
+
+def logout(client):
+    post(client, "/logout")
+
+
+def db(app, sql, args=(), one=False):
+    with app.app_context():
+        return query(sql, args, one=one)
+
+
+def run(app, fn, *args, **kwargs):
+    with app.test_request_context():
+        from flask import g
+        g.user = None
+        return fn(*args, **kwargs)
+
+
+def last_email(app, to):
+    return db(app, "SELECT * FROM email_log WHERE to_email=? ORDER BY id DESC LIMIT 1", (to,), one=True)
+
+
+def register_customer(client, app, email="maria@test.io", verify=True):
+    client.get("/register")
+    r = post(client, "/register", {"first_name": "Maria", "last_name": "Lopez", "email": email, "phone": "5550101",
+                                   "password": "Secret12345", "confirm_password": "Secret12345", "consent": "1"})
+    assert r.status_code == 302
+    if verify:
+        mail = last_email(app, email)
+        assert mail["template_key"] == "verify_email"
+        link = re.search(r"/verify-email/[\w-]+", mail["body_text"]).group(0)
+        client.get(link)
+    return db(app, "SELECT * FROM users WHERE email=?", (email,), one=True)
+
+
+def create_staff(client, app, email="broker@test.io", perms=("appointments", "customers", "documents", "email")):
+    login(client, "admin@test.io", "Admin12345!")
+    r = post(client, "/admin/users/new", {"first_name": "David", "last_name": "Chen", "email": email, "role": "staff",
+                                          "permissions": list(perms), "setup": "password", "password": "Broker12345"})
+    assert r.status_code == 302, r.data
+    logout(client)
+    return db(app, "SELECT * FROM users WHERE email=?", (email,), one=True)
+
+
+def first_open_slot(client):
+    for i in range(1, 20):
+        d = (datetime.now(timezone.utc) + timedelta(days=i)).date().isoformat()
+        slots = client.get(f"/portal/api/slots?date={d}").get_json()["slots"]
+        if slots:
+            return slots[0]["value"], slots
+    raise AssertionError("no slots")
+
+
+def book(client, appt_type="video"):
+    value, _ = first_open_slot(client)
+    r = post(client, "/portal/book", {"start": value, "appt_type": appt_type, "topic": "Medicare", "comments": "Hello"})
+    assert r.status_code == 302, r.data
+    return int(r.headers["Location"].rsplit("/", 1)[-1]), value
+
+
+# ---------------------------------------------------------------------------
+def test_public_pages_and_health(client):
+    for url in ["/", "/about", "/services", "/faq", "/contact", "/book", "/login", "/register", "/forgot-password"]:
+        assert client.get(url).status_code == 200, url
+    assert client.get("/missing").status_code == 404
+
+
+def test_csrf_required(client):
+    client.get("/login")
+    assert client.post("/login", data={"email": "x", "password": "y"}).status_code == 400
+
+
+def test_registration_verification_and_booking_gate(client, app):
+    register_customer(client, app, verify=False)
+    r = client.get("/portal/book")
+    assert r.status_code == 302 and "/verify-email" in r.headers["Location"]
+    mail = last_email(app, "maria@test.io")
+    client.get(re.search(r"/verify-email/[\w-]+", mail["body_text"]).group(0))
+    assert client.get("/portal/book").status_code == 200
+    assert db(app, "SELECT email_verified FROM users WHERE email='maria@test.io'", one=True)[0] == 1
+
+
+def test_full_appointment_lifecycle(client, app):
+    staff = create_staff(client, app)
+    customer = register_customer(client, app)
+    appt_id, value = book(client, "video")
+    a = db(app, "SELECT * FROM appointments WHERE id=?", (appt_id,), one=True)
+    assert a["status"] == "pending" and a["start_at"] == value
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_requested"
+    assert db(app, "SELECT COUNT(*) FROM notifications WHERE user_id=?", (staff["id"],), one=True)[0] >= 1
+    # Same slot can't be double-booked by the same customer
+    r = post(client, "/portal/book", {"start": value, "appt_type": "phone"})
+    assert r.status_code == 400
+    assert client.get("/portal/").status_code == 200
+    assert client.get(f"/portal/appointments/{appt_id}").status_code == 200
+    logout(client)
+
+    login(client, "broker@test.io", "Broker12345")
+    assert client.get("/staff/").status_code == 200
+    assert client.get(f"/staff/appointments/{appt_id}").status_code == 200
+    r = post(client, f"/staff/appointments/{appt_id}/action",
+             {"action": "approve", "broker_id": staff["id"], "meeting_link": "https://meet.example.com/abc", "message": "See you!"})
+    assert r.status_code == 302
+    a = db(app, "SELECT * FROM appointments WHERE id=?", (appt_id,), one=True)
+    assert a["status"] == "confirmed" and a["broker_id"] == staff["id"]
+    mail = last_email(app, "maria@test.io")
+    assert mail["template_key"] == "appointment_confirmed" and "meet.example.com" in mail["body_text"]
+
+    # Reschedule to tomorrow 15:00 local
+    tomorrow = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d") + "T15:00"
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "reschedule", "new_start": tomorrow, "broker_id": staff["id"]})
+    a2 = db(app, "SELECT * FROM appointments WHERE id=?", (appt_id,), one=True)
+    assert a2["start_at"] != a["start_at"]
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_rescheduled"
+
+    # Notes, manual reminder, completion
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "note", "note": "Discussed silver plans"})
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "remind"})
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_reminder"
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "complete", "note": "Enrolled"})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "completed"
+    assert db(app, "SELECT COUNT(*) FROM appointment_notes WHERE appointment_id=?", (appt_id,), one=True)[0] == 2
+    actions = {r["action"] for r in db(app, "SELECT action FROM audit_log")}
+    assert {"appointment_requested", "appointment_approved", "appointment_rescheduled", "appointment_completed",
+            "consultation_note_added", "email_sent", "login"} <= actions
+
+
+def test_reject_and_customer_cancel(client, app):
+    create_staff(client, app)
+    register_customer(client, app)
+    appt1, _ = book(client)
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt1}/action", {"action": "reject", "message": "Fully booked"})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt1,), one=True)[0] == "rejected"
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_rejected"
+    logout(client)
+    login(client, "maria@test.io", "Secret12345")
+    appt2, _ = book(client, "phone")
+    post(client, f"/portal/appointments/{appt2}/cancel", {"reason": "Found coverage"})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt2,), one=True)[0] == "cancelled"
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_cancelled"
+
+
+def test_reminders_sent_once(client, app):
+    staff = create_staff(client, app)
+    register_customer(client, app)
+    appt_id, _ = book(client)
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": staff["id"]})
+    soon = (datetime.now(timezone.utc) + timedelta(hours=20)).strftime("%Y-%m-%d %H:%M:%S")
+    with app.app_context():
+        from broker.db import execute
+        execute("UPDATE appointments SET start_at=?, end_at=? WHERE id=?", (soon, soon, appt_id))
+    from broker.appointments import send_due_reminders
+    assert run(app, send_due_reminders) == 1
+    assert run(app, send_due_reminders) == 0
+    assert last_email(app, "maria@test.io")["template_key"] == "appointment_reminder"
+
+
+def test_documents_upload_access_and_audit(client, app):
+    create_staff(client, app)
+    customer = register_customer(client, app)
+    r = post(client, "/portal/documents", {"category": "income",
+                                           "files": [(io.BytesIO(b"%PDF-1.4 test"), "w2.pdf"), (io.BytesIO(b"MZ"), "virus.exe")]},
+             content_type="multipart/form-data")
+    assert r.status_code == 302
+    docs = db(app, "SELECT * FROM documents WHERE customer_id=?", (customer["id"],))
+    assert len(docs) == 1 and docs[0]["original_name"] == "w2.pdf"
+    assert client.get(f"/portal/documents/{docs[0]['id']}/file").status_code == 200
+    logout(client)
+    # Another customer cannot read it
+    register_customer(client, app, email="other@test.io")
+    assert client.get(f"/portal/documents/{docs[0]['id']}/file").status_code == 403
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    assert client.get(f"/portal/documents/{docs[0]['id']}/file").status_code == 200
+    assert client.get(f"/staff/customers/{customer['id']}").status_code == 200
+    viewed = db(app, "SELECT * FROM audit_log WHERE action='document_viewed'", one=True)
+    assert viewed and viewed["username"] == "broker@test.io" and viewed["ip_address"]
+
+
+def test_staff_email_missing_documents(client, app):
+    create_staff(client, app)
+    customer = register_customer(client, app)
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    page = client.get(f"/staff/customers/{customer['id']}/email?template=missing_documents")
+    assert page.status_code == 200 and b"Documents needed" in page.data
+    post(client, f"/staff/customers/{customer['id']}/email", {
+        "template": "missing_documents", "subject": "Documents needed", "missing": ["government_id", "income"],
+        "body": "Hi Maria,\n\nPlease send:\n\n{{missing_documents}}\n\nThanks"})
+    mail = last_email(app, "maria@test.io")
+    assert "- Government ID" in mail["body_text"] and "- Income verification" in mail["body_text"]
+    assert "<ul" in mail["body_html"]
+    # follow-up template renders
+    assert client.get(f"/staff/customers/{customer['id']}/email?template=follow_up").status_code == 200
+
+
+def test_permissions_enforced(client, app):
+    create_staff(client, app, perms=("appointments",))
+    login(client, "broker@test.io", "Broker12345")
+    assert client.get("/staff/appointments").status_code == 200
+    assert client.get("/staff/customers").status_code == 403
+    assert client.get("/admin/audit").status_code == 403
+    assert client.get("/admin/users").status_code == 403
+    assert client.get("/admin/website").status_code == 403
+    assert client.get("/admin/settings").status_code == 403
+    logout(client)
+    register_customer(client, app)
+    assert client.get("/staff/").status_code == 403
+    assert client.get("/admin/users").status_code == 403
+
+
+def test_admin_user_management(client, app):
+    staff = create_staff(client, app)
+    login(client, "admin@test.io", "Admin12345!")
+    # Change permissions
+    post(client, f"/admin/users/{staff['id']}", {"action": "save", "first_name": "David", "last_name": "Chen",
+                                                 "email": "broker@test.io", "role": "staff", "permissions": ["audit"]})
+    assert db(app, "SELECT permissions FROM users WHERE id=?", (staff["id"],), one=True)[0] == "audit"
+    # Disable -> cannot sign in
+    post(client, f"/admin/users/{staff['id']}", {"action": "disable"})
+    logout(client)
+    r = login(client, "broker@test.io", "Broker12345")
+    assert r.status_code == 403
+    login(client, "admin@test.io", "Admin12345!")
+    post(client, f"/admin/users/{staff['id']}", {"action": "enable"})
+    # Temporary password forces change
+    r = post(client, f"/admin/users/{staff['id']}", {"action": "reset_temp"}, follow_redirects=True)
+    temp = re.search(rb"Temporary password for broker@test.io: (\S+) ", r.data).group(1).decode()
+    logout(client)
+    r = login(client, "broker@test.io", temp)
+    r = client.get("/staff/")
+    assert r.status_code == 302 and "/account/password" in r.headers["Location"]
+    post(client, "/account/password", {"current_password": temp, "password": "Newpass12345", "confirm_password": "Newpass12345"})
+    assert client.get("/staff/").status_code == 200
+    # Account setup email path
+    logout(client)
+    login(client, "admin@test.io", "Admin12345!")
+    post(client, "/admin/users/new", {"first_name": "Ana", "last_name": "Ruiz", "email": "ana@test.io", "role": "staff",
+                                      "permissions": ["appointments"], "setup": "email"})
+    assert last_email(app, "ana@test.io")["template_key"] == "account_setup"
+    assert client.get("/admin/users").status_code == 200
+
+
+def test_disabling_ends_active_session(client, app):
+    create_staff(client, app)
+    customer = register_customer(client, app)
+    assert client.get("/portal/").status_code == 200
+    admin = app.test_client()
+    login(admin, "admin@test.io", "Admin12345!")
+    post(admin, f"/admin/users/{customer['id']}", {"action": "disable"})
+    assert client.get("/portal/").status_code == 302
+
+
+def test_password_reset_and_lockout(client, app):
+    register_customer(client, app)
+    logout(client)
+    client.get("/forgot-password")
+    post(client, "/forgot-password", {"email": "maria@test.io"})
+    link = re.search(r"/reset-password/[\w-]+", last_email(app, "maria@test.io")["body_text"]).group(0)
+    post(client, link, {"password": "Changed12345", "confirm_password": "Changed12345"})
+    assert login(client, "maria@test.io", "Changed12345").status_code == 302
+    logout(client)
+    # Link is single-use
+    assert client.get(link).status_code == 302
+    for _ in range(5):
+        assert login(client, "maria@test.io", "wrong").status_code == 401
+    assert login(client, "maria@test.io", "Changed12345").status_code == 429
+
+
+def test_audit_log_and_export(client, app):
+    login(client, "admin@test.io", "Admin12345!")
+    r = client.get("/admin/audit?category=auth")
+    assert r.status_code == 200 and b"admin@test.io" in r.data
+    csv = client.get("/admin/audit/export.csv")
+    assert csv.status_code == 200 and csv.data.startswith(b"Username,Role,Date,Time,IP address,Action")
+    row = db(app, "SELECT * FROM audit_log WHERE action='login'", one=True)
+    assert row["username"] == "admin@test.io" and row["ip_address"] and row["created_at"]
+    assert client.get("/admin/emails").status_code == 200
+
+
+def test_cms_branding_and_templates(client, app):
+    login(client, "admin@test.io", "Admin12345!")
+    for slug in ["home", "about", "services", "contact", "faq", "booking"]:
+        assert client.get(f"/admin/website/{slug}").status_code == 200
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+    post(client, "/admin/website/home", {
+        "title": "Home", "hero_title": "Brand new headline", "hero_subtitle": "Sub", "cta_text": "Go",
+        "highlights-0-title": "Fast", "highlights-0-text": "Quick", "highlights-3-title": "Free", "highlights-3-text": "No cost",
+        "body": "## Hello\n- one\n<script>alert(1)</script>", "hero_image": (io.BytesIO(png), "hero.png")},
+        content_type="multipart/form-data")
+    home = client.get("/").data
+    assert b"Brand new headline" in home and b"Free" in home
+    assert b"<script>alert(1)" not in home and b"&lt;script&gt;" in home
+    assert b"/media/home-" in home
+    post(client, "/admin/website/faq", {"title": "FAQ", "heading": "Questions", "intro": "",
+                                        "items-0-q": "Is it free?", "items-0-a": "Yes."})
+    assert b"Is it free?" in client.get("/faq").data
+    post(client, "/admin/branding", {"agency_name": "Sunrise Health", "theme": "premium_insurance",
+                                     "accent_color_custom": "1", "accent_color": "#ff0000", "primary_color": "#123456",
+                                     "contact_phone": "(555) 999-0000", "logo": (io.BytesIO(png), "logo.png")},
+         content_type="multipart/form-data")
+    page = client.get("/").data
+    assert b"Sunrise Health" in page and b"--accent: #ff0000" in page and b"--primary: #1c2742" in page
+    assert b"(555) 999-0000" in page and b"/media/logo-" in page
+    media = re.search(rb"/media/logo-[\w]+\.png", page).group(0).decode()
+    assert client.get(media).status_code == 200
+    for theme in ["corporate_blue", "modern_medical", "professional_green"]:
+        post(client, "/admin/branding", {"agency_name": "Sunrise Health", "theme": theme})
+        assert client.get("/").status_code == 200
+    # Email templates
+    assert client.get("/admin/email-templates").status_code == 200
+    post(client, "/admin/email-templates/follow_up", {"subject": "Checking in", "body": "Hi {{first_name}}", "staff_can_send": "1"})
+    assert db(app, "SELECT subject FROM email_templates WHERE key='follow_up'", one=True)[0] == "Checking in"
+    # Settings: close Saturdays, change slot length
+    data = {"slot_minutes": "45", "min_notice_hours": "2", "max_days_ahead": "30", "timezone": "America/Chicago",
+            "closed_dates": "2030-01-01"}
+    for d in ["mon", "tue", "wed", "thu", "fri"]:
+        data.update({f"{d}_open_flag": "1", f"{d}_open": "08:00", f"{d}_close": "16:00"})
+    post(client, "/admin/settings", data)
+    with app.test_request_context():
+        from broker.core import get_settings
+        s = get_settings()
+    assert s["slot_minutes"] == 45 and s["business_hours"]["sat"] is None and s["timezone"] == "America/Chicago"
+    actions = {r["action"] for r in db(app, "SELECT action FROM audit_log WHERE category='cms'")}
+    assert {"cms_page_updated", "branding_updated", "theme_changed", "email_template_updated", "settings_updated"} <= actions
+
+
+def test_slot_capacity(client, app):
+    create_staff(client, app)   # one broker = capacity 1
+    register_customer(client, app)
+    value, _ = first_open_slot(client)
+    post(client, "/portal/book", {"start": value, "appt_type": "phone"})
+    logout(client)
+    register_customer(client, app, email="second@test.io")
+    r = post(client, "/portal/book", {"start": value, "appt_type": "phone"})
+    assert r.status_code == 400  # slot full
+
+
+def test_calendar_sync_with_mocked_google(client, app, monkeypatch):
+    from broker import calendar_sync
+    calls = []
+
+    def fake_http(method, url, data=None, headers=None, form=False):
+        calls.append((method, url))
+        return {"id": "evt123"} if method == "POST" else {}
+
+    monkeypatch.setattr(calendar_sync, "_http", fake_http)
+    app.config.update(GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="secret")
+    staff = create_staff(client, app)
+    with app.app_context():
+        from broker.db import execute
+        execute("INSERT INTO calendar_connections(user_id, provider, account_email, access_token, refresh_token, expires_at, created_at)"
+                " VALUES (?,?,?,?,?,?,?)", (staff["id"], "google", "d@gmail.com", "tok", "ref", "2999-01-01 00:00:00", "2026-01-01 00:00:00"))
+    register_customer(client, app)
+    appt_id, _ = book(client)
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    assert b"Connected" in client.get("/staff/calendar").data
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": staff["id"]})
+    assert ("POST", "https://www.googleapis.com/calendar/v3/calendars/primary/events") in calls
+    assert db(app, "SELECT google_event_id FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "evt123"
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "cancel", "message": "Sick"})
+    assert calls[-1][0] == "DELETE" and calls[-1][1].endswith("/evt123")
+    # OAuth connect redirects to Google with a state
+    r = post(client, "/staff/calendar/connect/google")
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://accounts.google.com/")
+
+
+def test_every_portal_page_renders(client, app):
+    staff = create_staff(client, app)
+    customer = register_customer(client, app)
+    appt_id, _ = book(client)
+    for url in ["/portal/", "/portal/book", "/portal/appointments", f"/portal/appointments/{appt_id}", "/portal/documents",
+                "/account", "/account/password", "/notifications", "/verify-email"]:
+        assert client.get(url).status_code == 200, url
+    logout(client)
+    login(client, "admin@test.io", "Admin12345!")
+    for url in ["/staff/", "/staff/appointments", "/staff/appointments?scope=all&status=pending", f"/staff/appointments/{appt_id}",
+                "/staff/customers", f"/staff/customers/{customer['id']}", f"/staff/customers/{customer['id']}/email",
+                "/staff/calendar", "/admin/users", "/admin/users/new", f"/admin/users/{staff['id']}",
+                f"/admin/users/{customer['id']}", "/admin/audit", "/admin/emails", "/admin/emails/1", "/admin/website",
+                "/admin/branding", "/admin/settings", "/admin/email-templates", "/admin/email-templates/appointment_confirmed",
+                "/account", "/notifications"]:
+        assert client.get(url).status_code == 200, url

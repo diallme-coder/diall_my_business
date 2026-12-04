@@ -1,0 +1,24 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}Email log · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Email log{% endblock %}
+{% block content %}
+{% if mail_mode != 'smtp' %}<div class="banner banner-warning">Email is in <strong>console mode</strong>: messages are recorded here but not delivered. Set <code>MAIL_MODE=smtp</code> and your SMTP settings to send real email.</div>{% endif %}
+<div class="panel">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Recipient or subject">
+    <select name="status" onchange="this.form.submit()"><option value="">Any status</option>{% for s in ['sent','logged','queued','failed'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <button class="btn btn-light" type="submit">Filter</button>
+  </form>
+  {% if rows %}
+  <div class="table-wrap"><table class="table table-dense">
+    <thead><tr><th>Date</th><th>To</th><th>Subject</th><th>Template</th><th>Sent by</th><th>Status</th></tr></thead>
+    <tbody>{% for e in rows %}<tr>
+      <td class="nowrap">{{ e.created_at|datetime }}</td><td>{{ e.to_email }}</td>
+      <td><a href="{{ url_for('admin.email_view', eid=e.id) }}">{{ e.subject }}</a></td>
+      <td class="small">{{ e.template_key.replace('_',' ') or '—' }}</td><td class="small">{{ e.sender or 'System' }}</td>
+      <td><span class="badge badge-{{ {'sent':'confirmed','logged':'completed','queued':'pending','failed':'cancelled'}.get(e.status,'pending') }}" {% if e.error %}title="{{ e.error }}"{% endif %}>{{ e.status }}</span></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty("No emails yet.") }}{% endif %}
+</div>
+{% endblock %}

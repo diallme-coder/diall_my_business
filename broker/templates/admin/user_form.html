@@ -1,0 +1,67 @@
+{% extends "portal_layout.html" %}
+{% block title %}{{ 'Edit user' if user else 'New user' }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}{{ (user.first_name ~ ' ' ~ user.last_name) if user else 'Create account' }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.users') }}">← Users</a></p>
+<div class="grid-main">
+  <form method="post" class="panel form" data-user-form>
+    {{ csrf() }}<input type="hidden" name="action" value="save">
+    <h2>{{ 'Account details' if user else 'New account' }}</h2>
+    <div class="grid-2">
+      <label>First name<input name="first_name" value="{{ form.first_name }}" required></label>
+      <label>Last name<input name="last_name" value="{{ form.last_name }}" required></label>
+      <label>Email<input type="email" name="email" value="{{ form.email }}" required></label>
+      <label>Phone<input name="phone" value="{{ form.phone }}"></label>
+      <label>Role
+        <select name="role" data-role>{% for r in roles %}<option value="{{ r }}" {% if form.role == r %}selected{% endif %}>{{ {'customer':'Customer','staff':'Broker / Staff','admin':'Administrator'}[r] }}</option>{% endfor %}</select></label>
+      <label>Job title<input name="title" value="{{ form.title }}" placeholder="e.g. Licensed Broker"></label>
+    </div>
+    <fieldset class="fieldset" data-perms>
+      <legend>Staff permissions</legend>
+      <div class="perm-grid">
+        {% for k, v in PERMISSIONS.items() %}<label class="check"><input type="checkbox" name="permissions" value="{{ k }}" {% if k in perms %}checked{% endif %}> {{ v }}</label>{% endfor %}
+      </div>
+      <small class="hint">Administrators always have every permission.</small>
+    </fieldset>
+    {% if user %}
+      <label class="check"><input type="checkbox" name="email_verified" value="1" {% if user.email_verified %}checked{% endif %}> Email address verified</label>
+    {% else %}
+      <fieldset class="fieldset"><legend>Password</legend>
+        <label class="check"><input type="radio" name="setup" value="email" {% if (form.setup or 'email') == 'email' %}checked{% endif %}> Email a secure link so they set their own password (recommended)</label>
+        <label class="check"><input type="radio" name="setup" value="password" {% if form.setup == 'password' %}checked{% endif %}> Set a password now</label>
+        <label>Password<input type="password" name="password" autocomplete="new-password"></label>
+        <label class="check"><input type="checkbox" name="force_change" value="1" checked> Require a new password at first sign-in</label>
+      </fieldset>
+    {% endif %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save changes' if user else 'Create account' }}</button></div>
+  </form>
+
+  {% if user %}
+  <aside>
+    <section class="panel">
+      <h3>Status</h3>
+      <p>{% if user.is_active %}<span class="badge badge-confirmed">Active</span>{% else %}<span class="badge badge-cancelled">Disabled</span>{% endif %}
+        · Created {{ user.created_at|short_date }} · Last sign-in {{ user.last_login_at|ago if user.last_login_at else 'never' }}</p>
+      {% if user.id != current_user.id %}
+      <form method="post" data-confirm="{{ 'Disable' if user.is_active else 'Enable' }} this account?">{{ csrf() }}
+        <input type="hidden" name="action" value="{{ 'disable' if user.is_active else 'enable' }}">
+        <button class="btn {{ 'btn-danger-outline' if user.is_active else 'btn-success' }} btn-block" type="submit">{{ 'Disable account' if user.is_active else 'Enable account' }}</button></form>
+      {% endif %}
+    </section>
+    <section class="panel">
+      <h3>Password</h3>
+      <form method="post">{{ csrf() }}<input type="hidden" name="action" value="reset_email"><button class="btn btn-light btn-block" type="submit">Email a password reset link</button></form>
+      <form method="post" class="mt-sm" data-confirm="Generate a temporary password? The user's current password will stop working.">{{ csrf() }}<input type="hidden" name="action" value="reset_temp"><button class="btn btn-light btn-block" type="submit">Set a temporary password</button></form>
+      {% if not user.email_verified %}<form method="post" class="mt-sm">{{ csrf() }}<input type="hidden" name="action" value="resend_verify"><button class="btn btn-light btn-block" type="submit">Resend verification email</button></form>{% endif %}
+    </section>
+    {% if user.role == 'customer' and has_perm('customers') %}<a class="btn btn-light btn-block" href="{{ url_for('staff.customer', cid=user.id) }}">Open customer file →</a>{% endif %}
+    {% if activity %}
+    <section class="panel mt">
+      <h3>Recent activity</h3>
+      <ul class="activity">{% for e in activity %}<li><span class="act-dot act-{{ e.category }}"></span><div><span>{{ e.action.replace('_',' ')|capitalize }}</span><div class="small muted">{{ e.created_at|datetime }} · {{ e.ip_address }}</div></div></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "portal_layout.html" %}
+{% block title %}Calendar sync · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Calendar sync{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Connect your calendar</h2>
+  <p class="muted">When an appointment assigned to you is approved, it is added to your calendar automatically. Rescheduling updates the event and cancelling removes it.</p>
+  <div class="cal-cards">
+    {% for key, name, configured, conn in providers %}
+      <div class="cal-card">
+        <div class="cal-logo cal-{{ key }}">{{ 'G' if key == 'google' else 'O' }}</div>
+        <div class="grow">
+          <h3>{{ name }}</h3>
+          {% if conn %}<p class="ok-text">✓ Connected{% if conn.account_email %} as {{ conn.account_email }}{% endif %}</p>
+          {% elif configured %}<p class="muted">Not connected</p>
+          {% else %}<p class="muted">Not set up yet. An administrator must add the {{ 'Google' if key == 'google' else 'Microsoft' }} OAuth credentials (see README).</p>{% endif %}
+        </div>
+        {% if conn %}
+          <form method="post" action="{{ url_for('staff.calendar_disconnect', provider=key) }}">{{ csrf() }}<button class="btn btn-light" type="submit">Disconnect</button></form>
+        {% elif configured %}
+          <form method="post" action="{{ url_for('staff.calendar_connect', provider=key) }}">{{ csrf() }}<button class="btn btn-primary" type="submit">Connect</button></form>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% if current_user.role == 'admin' %}
+  <details class="mt"><summary>Administrator: OAuth redirect URLs</summary>
+    <p class="small">Register these redirect URLs in Google Cloud Console and Microsoft Entra (Azure) app registration:</p>
+    <ul class="small">{% for k, u in redirect_uris.items() %}<li><code>{{ u }}</code></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

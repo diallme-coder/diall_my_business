@@ -1,0 +1,17 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-head"><h2>Notifications</h2>
+    {% if items %}<form method="post">{{ csrf() }}<button class="btn btn-light btn-sm" type="submit">Mark all as read</button></form>{% endif %}</div>
+  {% if items %}
+    <ul class="notif-list">
+      {% for n in items %}
+        <li class="{{ 'unread' if not n.is_read }}"><a href="{{ url_for('auth.open_notification', nid=n.id) }}">
+          <strong>{{ n.title }}</strong><span>{{ n.body }}</span><small>{{ n.created_at|ago }}</small></a></li>
+      {% endfor %}
+    </ul>
+  {% else %}{{ empty("You're all caught up.") }}{% endif %}
+</div>
+{% endblock %}

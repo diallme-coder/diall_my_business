@@ -1,0 +1,89 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import status_badge, appt_type %}
+{% block title %}{{ c.first_name }} {{ c.last_name }} · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Customer profile{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('staff.customers') }}">← Customers</a></p>
+<div class="profile-head panel">
+  <span class="avatar avatar-lg">{{ (c.first_name[:1] ~ c.last_name[:1])|upper }}</span>
+  <div class="grow"><h1 class="h2">{{ c.first_name }} {{ c.last_name }}</h1>
+    <p class="muted"><a href="mailto:{{ c.email }}">{{ c.email }}</a>{% if c.phone %} · <a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %} · Customer since {{ c.created_at|short_date }}</p></div>
+  <div class="btn-row">
+    {% if has_perm('email') %}<a class="btn btn-primary" href="{{ url_for('staff.email_customer', cid=c.id) }}">✉ Email customer</a>
+      <a class="btn btn-light" href="{{ url_for('staff.email_customer', cid=c.id, template='missing_documents') }}">Request documents</a>{% endif %}
+    {% if has_perm('users') %}<a class="btn btn-light" href="{{ url_for('admin.user_edit', uid=c.id) }}">Account</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid-main">
+  <div>
+    <section class="panel">
+      <h2>Profile</h2>
+      <dl class="details details-2">
+        <dt>Date of birth</dt><dd>{{ c.date_of_birth or '—' }}</dd>
+        <dt>Language</dt><dd>{{ c.preferred_language }}</dd>
+        <dt>Address</dt><dd>{% if c.address %}{{ c.address }}<br>{{ c.city }} {{ c.state }} {{ c.zip }}{% else %}—{% endif %}</dd>
+        <dt>Preferred contact</dt><dd>{{ c.preferred_contact|capitalize }}</dd>
+        <dt>Household size</dt><dd>{{ c.household_size or '—' }}</dd>
+        <dt>Current coverage</dt><dd>{{ c.current_coverage or '—' }}</dd>
+        <dt>Email verified</dt><dd>{{ 'Yes' if c.email_verified else 'No' }}</dd>
+        <dt>Last sign-in</dt><dd>{{ c.last_login_at|datetime if c.last_login_at else 'Never' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Appointments</h2></div>
+      {% if appts %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Date</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
+          <tbody>{% for a in appts %}<tr><td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td><td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>
+            <td class="right">{% if has_perm('appointments') %}<a href="{{ url_for('staff.appointment', appt_id=a.id) }}">Open</a>{% endif %}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}<p class="muted">No appointments.</p>{% endif %}
+    </section>
+
+    {% if has_perm('documents') %}
+    <section class="panel">
+      <div class="panel-head"><h2>Documents</h2></div>
+      <div class="chips">{% for k, v in DOC_CATEGORIES.items() if k != 'other' %}<span class="chip {{ 'chip-ok' if k in have else 'chip-missing' }}">{{ '✓' if k in have else '✗' }} {{ v }}</span>{% endfor %}</div>
+      {% if docs %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
+          <tbody>{% for d in docs %}<tr>
+            <td>📄 {{ d.original_name }}<div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
+            <td>{{ DOC_CATEGORIES.get(d.category) }}</td><td>{{ d.created_at|short_date }}</td>
+            <td class="right nowrap"><a href="{{ url_for('customer.document_file', doc_id=d.id) }}" target="_blank" rel="noopener">View</a> · <a href="{{ url_for('customer.document_file', doc_id=d.id, download=1) }}">Download</a></td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}<p class="muted">No documents uploaded yet.</p>{% endif %}
+      <details class="mt"><summary>Add a document for this customer</summary>
+        <form method="post" enctype="multipart/form-data" class="form mt-sm">
+          {{ csrf() }}<input type="hidden" name="action" value="upload">
+          <div class="grid-2">
+            <label>Type<select name="category" required>{% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+            <label>File<input type="file" name="file" required></label>
+          </div>
+          <label>Note<input name="description" maxlength="300"></label>
+          <button class="btn btn-light" type="submit">Upload</button>
+        </form>
+      </details>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside>
+    <section class="panel">
+      <h2>Internal notes</h2>
+      <form method="post" class="form">{{ csrf() }}<input type="hidden" name="action" value="note">
+        <textarea name="note" rows="3" placeholder="Visible to staff only" required></textarea>
+        <button class="btn btn-light btn-block" type="submit">Add note</button></form>
+      {% for n in notes %}<div class="note"><div class="note-meta"><strong>{{ n.first_name }} {{ n.last_name }}</strong> · {{ n.created_at|datetime }}</div><div class="pre">{{ n.body }}</div></div>
+      {% else %}<p class="muted small mt-sm">No notes yet.</p>{% endfor %}
+    </section>
+    <section class="panel">
+      <h2>Emails sent</h2>
+      {% if emails %}<ul class="mini-list">{% for e in emails %}<li><span><strong>{{ e.subject }}</strong></span><span class="small muted">{{ e.created_at|datetime }} · {{ e.status }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="muted small">No emails yet.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
