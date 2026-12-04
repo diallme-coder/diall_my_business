@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
     permissions TEXT NOT NULL DEFAULT '',
     session_version INTEGER NOT NULL DEFAULT 1,
     must_change_password INTEGER NOT NULL DEFAULT 0,
+    is_guest INTEGER NOT NULL DEFAULT 0,       -- booked without creating an account
     created_at TEXT NOT NULL,
     last_login_at TEXT
 );
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS appointments (
     reminder_sent_at TEXT,
     google_event_id TEXT,
     ms_event_id TEXT,
+    manage_token TEXT,                         -- private link for viewing/cancelling without signing in
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -264,6 +266,7 @@ DEFAULT_SETTINGS = {
     "max_days_ahead": 60,
     "closed_dates": [],
     "office_location": "123 Main Street, Suite 200, New York, NY 10001",
+    "allow_guest_booking": True,
 }
 
 DEFAULT_PAGES = {
@@ -347,6 +350,9 @@ DEFAULT_EMAIL_TEMPLATES = [
     ("account_setup", "Staff account setup", 0,
      "Your {{agency_name}} account is ready",
      "Hi {{first_name}},\n\nAn account was created for you on the {{agency_name}} portal. Set your password with the link below:\n\n[Set my password]({{reset_link}})\n\nThis link expires in {{expires_hours}} hours."),
+    ("account_claim", "Create account from guest booking", 0,
+     "Finish creating your {{agency_name}} account",
+     "Hi {{first_name}},\n\nYou can now see all your appointments, upload documents and get updates in one place. Choose a password to finish creating your account:\n\n[Create my account]({{reset_link}})\n\nThis link expires in {{expires_hours}} hours. If you did not ask for this, you can ignore this email."),
     ("appointment_requested", "New appointment request (to customer)", 0,
      "We received your appointment request",
      "Hi {{first_name}},\n\nThanks for requesting a consultation with {{agency_name}}. Here are the details:\n\n- **Date:** {{appointment_date}}\n- **Time:** {{appointment_time}}\n- **Type:** {{appointment_type}}\n\nA broker will review your request and send a confirmation shortly. You can check the status anytime in [your portal]({{portal_link}})."),
@@ -377,10 +383,30 @@ DEFAULT_EMAIL_TEMPLATES = [
 ]
 
 
+# Columns added after the first release. Existing databases get them on start-up.
+COLUMN_MIGRATIONS = [
+    ("users", "is_guest", "INTEGER NOT NULL DEFAULT 0"),
+    ("appointments", "manage_token", "TEXT"),
+]
+POST_MIGRATION_SQL = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_appt_manage_token ON appointments(manage_token)",
+]
+
+
+def migrate(conn):
+    for table, column, ddl in COLUMN_MIGRATIONS:
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    for sql in POST_MIGRATION_SQL:
+        conn.execute(sql)
+
+
 def init_db(app):
     conn = connect(app.config["DATABASE"])
     try:
         conn.executescript(SCHEMA)
+        migrate(conn)
         for key, value in DEFAULT_SETTINGS.items():
             conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", (key, json.dumps(value)))
         for slug, page in DEFAULT_PAGES.items():

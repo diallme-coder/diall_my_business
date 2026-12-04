@@ -38,6 +38,12 @@ def base_values(user=None):
     if user:
         values.update(first_name=user["first_name"] or "there", customer_name=full_name(user),
                       customer_email=user["email"])
+        if user["role"] == "customer" and user["is_guest"]:
+            # Guests have no portal: link to their latest appointment's private page instead.
+            row = query("SELECT manage_token FROM appointments WHERE customer_id=? AND manage_token IS NOT NULL"
+                        " ORDER BY id DESC LIMIT 1", (user["id"],), one=True)
+            values["portal_link"] = (f"{cfg['PUBLIC_BASE_URL']}/appointment/{row['manage_token']}" if row
+                                     else f"{cfg['PUBLIC_BASE_URL']}/register")
     if has_request_context() and g.get("user") and g.user["role"] != "customer":
         values["staff_name"] = full_name(g.user)
     else:
@@ -69,6 +75,8 @@ def appointment_values(appt, customer=None, broker=None):
         staff_link=f"{cfg['PUBLIC_BASE_URL']}/staff/appointments/{appt['id']}",
         portal_link=f"{cfg['PUBLIC_BASE_URL']}/portal/appointments",
     )
+    if customer["is_guest"] and appt["manage_token"]:
+        values["portal_link"] = f"{cfg['PUBLIC_BASE_URL']}/appointment/{appt['manage_token']}"
     return values
 
 

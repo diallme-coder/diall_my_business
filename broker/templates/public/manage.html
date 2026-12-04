@@ -1,0 +1,73 @@
+{% extends "public/layout.html" %}
+{% from "partials/macros.html" import csrf, status_badge, appt_type %}
+{% block title %}Your appointment · {{ site.agency_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container grid-main">
+    <div>
+      <section class="panel">
+        <div class="panel-head"><div><h1 class="h2">Your appointment</h1><p class="muted">{{ customer.first_name }} {{ customer.last_name }} · {{ customer.email }}</p></div>{{ status_badge(appt.status) }}</div>
+        <dl class="details">
+          <dt>Date</dt><dd>{{ appt.start_at|date }}</dd>
+          <dt>Time</dt><dd>{{ appt.start_at|time }}</dd>
+          <dt>Type</dt><dd>{{ appt_type(appt.appt_type) }}</dd>
+          <dt>Topic</dt><dd>{{ appt.topic or '—' }}</dd>
+          <dt>Broker</dt><dd>{{ (appt.b_first ~ ' ' ~ appt.b_last) if appt.b_first else 'Will be assigned when confirmed' }}</dd>
+          {% if appt.status == 'confirmed' %}<dt>Where</dt><dd>{% if appt.meeting_link and appt.appt_type == 'video' %}<a href="{{ appt.meeting_link }}" target="_blank" rel="noopener">Join video meeting</a>{% else %}{{ values.location }}{% endif %}</dd>{% endif %}
+          {% if appt.staff_message %}<dt>Message from us</dt><dd>{{ appt.staff_message }}</dd>{% endif %}
+        </dl>
+        {% if appt.status == 'pending' %}<div class="callout">We received your request and will confirm it by email soon.</div>{% endif %}
+        <p class="small muted">🔒 This is your private appointment page. Anyone with this link can see and change this appointment, so don't share it.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Send documents</h2>
+        <p class="small muted">Upload your ID, income and insurance documents so your broker can prepare before the meeting.</p>
+        <form method="post" enctype="multipart/form-data" class="form">
+          {{ csrf() }}<input type="hidden" name="action" value="upload">
+          <div class="grid-2">
+            <label>Document type
+              <select name="category" required><option value="">Choose…</option>
+                {% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+            <label>Note <span class="muted">(optional)</span><input name="description" maxlength="300"></label>
+          </div>
+          <label class="dropzone" data-dropzone>
+            <input type="file" name="files" multiple required accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.doc,.docx,.txt">
+            <span class="dz-text"><strong>Choose files</strong> or drag them here<br><small>PDF, JPG, PNG, HEIC, DOC</small></span>
+            <span class="dz-files" data-dz-files></span>
+          </label>
+          <button class="btn btn-primary" type="submit">Upload securely</button>
+        </form>
+        {% if docs %}
+          <h3 class="mt">Received</h3>
+          <ul class="plain-list small">{% for d in docs %}<li>📄 {{ d.original_name }} <span class="muted">· {{ DOC_CATEGORIES.get(d.category) }} · {{ d.created_at|short_date }}</span></li>{% endfor %}</ul>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside>
+      {% if can_cancel %}
+      <section class="panel">
+        <h3>Need to cancel?</h3>
+        <form method="post" class="form" data-confirm="Cancel this appointment?">
+          {{ csrf() }}<input type="hidden" name="action" value="cancel">
+          <label>Reason <span class="muted">(optional)</span><textarea name="reason" rows="2" maxlength="500"></textarea></label>
+          <button class="btn btn-danger-outline btn-block" type="submit">Cancel appointment</button>
+        </form>
+        <p class="small muted mt-sm">To change the time, cancel and <a href="{{ url_for('public.book') }}">book again</a>, or call {{ site.contact_phone }}.</p>
+      </section>
+      {% endif %}
+      <section class="panel help-panel">
+        <h3>Want everything in one place?</h3>
+        <p class="small">Create a free account with <strong>{{ customer.email }}</strong> to see all your appointments and documents.</p>
+        <a class="btn btn-primary btn-block" href="{{ url_for('auth.register') }}">Create my account</a>
+      </section>
+      <section class="panel">
+        <h3>Questions?</h3>
+        <p class="small">Call <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a> or email <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>.</p>
+      </section>
+    </aside>
+  </div>
+</section>
+{% endblock %}

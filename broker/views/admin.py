@@ -423,6 +423,7 @@ def settings():
                 "closed_dates": closed,
                 "timezone": tz if tz in available_timezones() else "America/New_York",
                 "staff_notify_email": f.get("staff_notify_email", "").strip(),
+                "allow_guest_booking": bool(f.get("allow_guest_booking")),
             }
         except ValueError:
             flash("Please enter whole numbers.", "error")

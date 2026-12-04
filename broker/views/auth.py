@@ -49,7 +49,15 @@ def register():
             errors.append("Passwords do not match.")
         if not form.get("consent"):
             errors.append("Please agree to the privacy notice to create an account.")
-        if not errors and query("SELECT id FROM users WHERE email = ?", (email,), one=True):
+        existing = query("SELECT * FROM users WHERE email = ?", (email,), one=True) if not errors else None
+        if existing and existing["role"] == "customer" and existing["is_guest"] and existing["is_active"]:
+            # They booked before without an account. Prove email ownership before showing their history.
+            send_reset(existing, template="account_claim", hours=24)
+            audit("guest_account_claim_requested", "auth", "Guest asked to create an account", user=existing)
+            flash("You've booked with us before using this email. We sent you a link to finish creating your "
+                  "account; your earlier appointments will be in it.", "success")
+            return redirect(url_for("auth.login"))
+        if existing:
             errors.append("An account with that email already exists. Try signing in or resetting your password.")
         if errors:
             for e in errors:
@@ -136,7 +144,7 @@ def reset_password(token):
             return render_template("auth/reset.html", token=token), 400
         user_id = consume_token(token, "reset")
         execute("UPDATE users SET password_hash=?, session_version=session_version+1, must_change_password=0,"
-                " email_verified=1 WHERE id=?", (hash_password(password), user_id))
+                " email_verified=1, is_guest=0 WHERE id=?", (hash_password(password), user_id))
         user = get_user(user_id)
         audit("password_reset", "auth", "Password changed with reset link", user=user)
         flash("Your password was updated. Please sign in.", "success")

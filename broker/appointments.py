@@ -3,6 +3,7 @@
 Each change updates the database, writes the audit log, sends the customer an
 email, posts in-app notifications and syncs the broker's calendar.
 """
+import secrets
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -86,7 +87,7 @@ def _email_customer(appt, template, with_invite=None):
     return customer, values
 
 
-def request_appointment(customer, start_value, appt_type, topic, comments):
+def request_appointment(customer, start_value, appt_type, topic, comments, actor=None):
     if appt_type not in APPT_TYPES:
         raise BookingError("Please choose an appointment type.")
     try:
@@ -102,19 +103,22 @@ def request_appointment(customer, start_value, appt_type, topic, comments):
     minutes = int(get_settings().get("slot_minutes", 30))
     now = utcnow_str()
     appt_id = execute(
-        "INSERT INTO appointments(customer_id, start_at, end_at, appt_type, status, topic, customer_comments, created_at, updated_at)"
-        " VALUES (?,?,?,?, 'pending', ?,?,?,?)",
+        "INSERT INTO appointments(customer_id, start_at, end_at, appt_type, status, topic, customer_comments,"
+        " manage_token, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?,?,?,?,?)",
         (customer["id"], start_value, to_db(start + timedelta(minutes=minutes)), appt_type,
-         topic.strip()[:200], comments.strip()[:2000], now, now),
+         topic.strip()[:200], comments.strip()[:2000], secrets.token_urlsafe(24), now, now),
     )
     appt = _get(appt_id)
     audit("appointment_requested", "appointment",
-          f"#{appt_id} {APPT_TYPES[appt_type]} on {fmt_datetime(start_value)}")
+          f"#{appt_id} {APPT_TYPES[appt_type]} on {fmt_datetime(start_value)}"
+          + (" (guest, no account)" if customer["is_guest"] else ""), user=actor)
     _, values = _email_customer(appt, "appointment_requested")
-    notify(customer["id"], "Appointment requested",
-           f"{values['appointment_date']} at {values['appointment_time']} — waiting for confirmation.",
-           "/portal/appointments")
-    notify_staff("New appointment request", f"{full_name(customer)} · {fmt_datetime(start_value)}",
+    if not customer["is_guest"]:  # guests have no portal; their email carries a private link
+        notify(customer["id"], "Appointment requested",
+               f"{values['appointment_date']} at {values['appointment_time']} — waiting for confirmation.",
+               "/portal/appointments")
+    notify_staff("New appointment request" + (" (guest)" if customer["is_guest"] else ""),
+                 f"{full_name(customer)} · {fmt_datetime(start_value)}",
                  f"/staff/appointments/{appt_id}")
     staff_email = get_settings().get("staff_notify_email")
     if staff_email:

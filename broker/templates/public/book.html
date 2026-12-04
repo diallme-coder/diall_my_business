@@ -1,20 +1,73 @@
 {% extends "public/layout.html" %}
+{% from "partials/macros.html" import csrf %}
 {% set c = page.content %}
 {% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
 {% block content %}
 <section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
 <section class="section">
-  <div class="container narrow">
-    <div class="steps">
-      <div class="step"><span>1</span><h3>Create your free account</h3><p>It keeps your appointments and documents private and in one place.</p></div>
-      <div class="step"><span>2</span><h3>Pick a date and time</h3><p>Choose in-person, phone call or video meeting.</p></div>
-      <div class="step"><span>3</span><h3>Get your confirmation</h3><p>We email you a confirmation and a reminder the day before.</p></div>
+  <div class="container">
+    {% if guest_allowed %}
+    <div class="book-choice">
+      <a href="#guest-booking" class="choice-card choice-on">
+        <strong>Book without an account</strong>
+        <span>Just your name, email and phone. We'll email you a private link to check, cancel or send documents.</span>
+      </a>
+      <a href="{{ url_for('auth.register') }}" class="choice-card">
+        <strong>Create a free account</strong>
+        <span>Track all your appointments, upload documents and get updates in one secure place.</span>
+      </a>
+      <a href="{{ url_for('auth.login', next=url_for('customer.book')) }}" class="choice-card">
+        <strong>I have an account</strong>
+        <span>Sign in to book with your saved details.</span>
+      </a>
     </div>
+
     {% if c.body %}<div class="panel prose">{{ c.body|md }}</div>{% endif %}
-    <div class="center mt-lg">
-      <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create account &amp; book</a>
-      <p class="muted mt-sm">Already have an account? <a href="{{ url_for('auth.login', next=url_for('customer.book')) }}">Sign in</a></p>
+
+    <form method="post" class="booking" data-booking id="guest-booking">
+      {{ csrf() }}
+      <input type="text" name="website" value="" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      {% include "partials/booking_fields.html" %}
+      <section class="panel">
+        <h2><span class="step-num">4</span> Your contact information</h2>
+        <div class="form">
+          <div class="grid-2">
+            <label>First name<input name="first_name" value="{{ form.first_name }}" autocomplete="given-name" required></label>
+            <label>Last name<input name="last_name" value="{{ form.last_name }}" autocomplete="family-name" required></label>
+            <label>Email<input type="email" name="email" value="{{ form.email }}" autocomplete="email" required>
+              <small class="hint">Your confirmation and private appointment link are sent here.</small></label>
+            <label>Phone<input type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel" required></label>
+            <label>Preferred language
+              <select name="preferred_language">
+                {% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}
+                  <option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
+              </select></label>
+          </div>
+          <label class="check"><input type="checkbox" name="consent" value="1" {% if form.consent %}checked{% endif %} required>
+            <span>I agree that {{ site.agency_name }} may store my information to contact me about health insurance.</span></label>
+          <div class="booking-summary" data-summary hidden></div>
+          <div class="form-actions">
+            <button class="btn btn-primary btn-lg" type="submit" data-submit {% if not days %}disabled{% endif %}>Request appointment</button>
+          </div>
+          <p class="small muted">No account needed. You can create one later with the same email to see this appointment in your portal.</p>
+        </div>
+      </section>
+    </form>
+
+    {% else %}
+    <div class="narrow" style="margin-inline:auto">
+      <div class="steps">
+        <div class="step"><span>1</span><h3>Create your free account</h3><p>It keeps your appointments and documents private and in one place.</p></div>
+        <div class="step"><span>2</span><h3>Pick a date and time</h3><p>Choose in-person, phone call or video meeting.</p></div>
+        <div class="step"><span>3</span><h3>Get your confirmation</h3><p>We email you a confirmation and a reminder the day before.</p></div>
+      </div>
+      {% if c.body %}<div class="panel prose">{{ c.body|md }}</div>{% endif %}
+      <div class="center mt-lg">
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create account &amp; book</a>
+        <p class="muted mt-sm">Already have an account? <a href="{{ url_for('auth.login', next=url_for('customer.book')) }}">Sign in</a></p>
+      </div>
     </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

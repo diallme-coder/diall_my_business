@@ -28,6 +28,12 @@
     <label>Time zone<select name="timezone">{% for z in zones %}<option {% if z == site.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
   </section>
   <section class="panel">
+    <h2>Booking without an account</h2>
+    <label class="check"><input type="checkbox" name="allow_guest_booking" value="1" {% if site.allow_guest_booking %}checked{% endif %}>
+      <span>Let visitors request an appointment with just their name, email and phone (no account).
+      They get a private link by email to view, cancel or send documents.</span></label>
+  </section>
+  <section class="panel">
     <h2>Notifications</h2>
     <label>Send new-request alerts to this email <span class="muted">(optional, e.g. a shared office inbox)</span>
       <input type="email" name="staff_notify_email" value="{{ site.staff_notify_email }}"></label>

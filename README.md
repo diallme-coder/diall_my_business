@@ -4,7 +4,7 @@ A web application for a health insurance brokerage. It manages appointments, cus
 
 | Role | What they can do |
 |---|---|
-| **Customer** | Register, verify email, reset password, edit profile, book consultations (in-person / phone / video), upload documents, see upcoming appointments and history, get notifications |
+| **Customer** | Book **with or without an account**. Guests get a private link by email to view, cancel or send documents, and can create an account later with the same email. Account holders can register, verify email, reset password, edit profile, book consultations (in-person / phone / video), upload documents, see upcoming appointments and history, and get notifications |
 | **Broker / Staff** | Dashboard (today, upcoming, pending requests, customer activity), approve / decline / reschedule / complete appointments, consultation notes, customer files and documents, customer notes, email customers with templates, connect Google or Outlook calendar |
 | **Administrator** | Everything above, plus create staff accounts, manage customers, disable users, reset passwords, assign permissions, audit log, email log, website editor (CMS), logo / colors / 4 themes, email templates, booking hours |
 
@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 17 end-to-end tests. They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 24 end-to-end tests. They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -53,6 +53,9 @@ There are 17 end-to-end tests. They cover registration and verification, booking
 - Customers pick a type, then a date and an open time slot. Slots come from the **Booking & settings** hours, minimum notice, holidays and appointment length.
 - A slot stays available until it has as many requests as there are active brokers.
 - Staff **approve** (assign a broker, add a location or video link), **decline**, **reschedule**, **cancel**, **mark completed** and add **consultation notes**. Customers can cancel their own upcoming appointments.
+
+### Booking without an account
+On by default; turn it off in **Booking & settings**. A guest gives their name, email and phone, picks a time and gets the same emails as account holders. The links in those emails open a private page for that appointment, where they can view it, cancel it or upload documents. Staff see a **Guest** badge and can invite the guest to create an account. If the guest later registers with the same email, they get a link by email to confirm it, and all their earlier appointments appear in their portal. Spam protection: a hidden field that only bots fill in, 5 guest bookings per hour per IP address, and 3 upcoming appointments per guest email.
 
 ### Automatic emails
 | Event | Email |

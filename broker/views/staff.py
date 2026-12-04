@@ -213,6 +213,11 @@ def customer(cid):
                         (cid, g.user["id"], body[:5000], utcnow_str()))
                 audit("customer_note_added", "customer", f"Note added for {full_name(c)} (customer #{cid})")
                 flash("Note saved.", "success")
+        elif action == "invite" and c["is_guest"] and has_perm("email"):
+            from .auth import send_reset
+            send_reset(c, template="account_claim", hours=72)
+            audit("guest_invited", "customer", f"Invited guest {c['email']} to create an account")
+            flash(f"Invitation to create an account emailed to {c['email']}.", "success")
         elif action == "upload" and has_perm("documents"):
             doc_id, err = save_upload(cid, request.files.get("file"), request.form.get("category", ""),
                                       request.form.get("description", ""), g.user["id"])

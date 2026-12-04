@@ -342,3 +342,13 @@ details > summary { cursor: pointer; font-weight: 600; }
   .welcome h1 { font-size: 1.3rem; }
   h1 { font-size: 1.6rem; }
 }
+
+/* Booking choice (account or guest) */
+.book-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.choice-card { display: grid; gap: .3rem; padding: 1.1rem 1.2rem; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none !important; transition: border-color .15s; }
+.choice-card span { color: var(--muted); font-size: .9rem; }
+.choice-card:hover { border-color: var(--primary); }
+.choice-on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 5%, #fff); }
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.badge-guest { background: #eef0f4; color: #4a5468; }
+@media (max-width: 900px) { .book-choice { grid-template-columns: 1fr; } }

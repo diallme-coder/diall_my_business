@@ -8,7 +8,7 @@
   <div>
     <section class="panel">
       <div class="panel-head">
-        <div><h2>{{ appt.c_first }} {{ appt.c_last }}</h2><p class="muted">{{ appt.start_at|date }} · {{ appt.start_at|time }}</p></div>
+        <div><h2>{{ appt.c_first }} {{ appt.c_last }}{% if customer.is_guest %} <span class="badge badge-guest">Guest</span>{% endif %}</h2><p class="muted">{{ appt.start_at|date }} · {{ appt.start_at|time }}</p></div>
         {{ status_badge(appt.status) }}
       </div>
       <dl class="details">

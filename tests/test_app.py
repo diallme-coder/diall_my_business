@@ -97,7 +97,7 @@ def create_staff(client, app, email="broker@test.io", perms=("appointments", "cu
 def first_open_slot(client):
     for i in range(1, 20):
         d = (datetime.now(timezone.utc) + timedelta(days=i)).date().isoformat()
-        slots = client.get(f"/portal/api/slots?date={d}").get_json()["slots"]
+        slots = client.get(f"/api/slots?date={d}").get_json()["slots"]
         if slots:
             return slots[0]["value"], slots
     raise AssertionError("no slots")
@@ -458,3 +458,123 @@ def test_bootstrap_promotes_existing_customer_when_no_admin(tmp_path):
     # Restarting again does not touch an existing admin
     create_app(dict(base, ADMIN_EMAIL="boss@test.io", ADMIN_PASSWORD="Start12345x"))
     assert login(app2.test_client(), "boss@test.io", "Mine12345xyz").status_code == 302
+
+
+# ---------------------------------------------------------------------------
+# Booking without an account
+# ---------------------------------------------------------------------------
+def guest_book(client, email="guest@test.io", **extra):
+    client.get("/book")
+    value, _ = first_open_slot(client)
+    data = {"start": value, "appt_type": "phone", "topic": "Medicare", "comments": "Call me after 3",
+            "first_name": "Gina", "last_name": "Guest", "email": email, "phone": "(555) 222-3333",
+            "consent": "1", "website": ""}
+    data.update(extra)
+    return post(client, "/book", data)
+
+
+def test_guest_booking_full_flow(client, app):
+    staff = create_staff(client, app)
+    page = client.get("/book")
+    assert page.status_code == 200 and b"Book without an account" in page.data and b'name="email"' in page.data
+    assert client.get("/api/slots?date=" + (date.today() + timedelta(days=3)).isoformat()).status_code == 200
+    r = guest_book(client)
+    assert r.status_code == 302 and "/appointment/" in r.headers["Location"]
+    token = r.headers["Location"].rsplit("/", 1)[-1]
+    guest = db(app, "SELECT * FROM users WHERE email='guest@test.io'", one=True)
+    assert guest["is_guest"] == 1 and guest["role"] == "customer"
+    mail = last_email(app, "guest@test.io")
+    assert mail["template_key"] == "appointment_requested" and f"/appointment/{token}" in mail["body_text"]
+    assert db(app, "SELECT COUNT(*) FROM notifications WHERE user_id=? AND title LIKE '%guest%'", (staff["id"],), one=True)[0] == 1
+    assert db(app, "SELECT COUNT(*) FROM audit_log WHERE action='guest_booking' AND username='guest@test.io'", one=True)[0] == 1
+    # Private page: view and upload
+    assert b"Your appointment" in client.get(f"/appointment/{token}").data
+    post(client, f"/appointment/{token}", {"action": "upload", "category": "government_id",
+                                           "files": [(io.BytesIO(b"%PDF-1.4 id"), "id.pdf")]},
+         content_type="multipart/form-data")
+    assert db(app, "SELECT COUNT(*) FROM documents WHERE customer_id=?", (guest["id"],), one=True)[0] == 1
+    assert client.get("/appointment/not-a-real-token-123456789").status_code == 404
+    # Guest cannot sign in
+    assert login(client, "guest@test.io", "!guest-no-password").status_code == 401
+    # Staff approves: confirmation links to the private page, not the portal
+    login(client, "broker@test.io", "Broker12345")
+    appt = db(app, "SELECT * FROM appointments WHERE manage_token=?", (token,), one=True)
+    assert b"Guest" in client.get(f"/staff/appointments/{appt['id']}").data
+    assert b"Guest" in client.get("/staff/customers").data
+    post(client, f"/staff/appointments/{appt['id']}/action", {"action": "approve", "broker_id": staff["id"]})
+    mail = last_email(app, "guest@test.io")
+    assert mail["template_key"] == "appointment_confirmed" and f"/appointment/{token}" in mail["body_text"]
+    # Missing-documents email for a guest also points to the private page
+    post(client, f"/staff/customers/{guest['id']}/email", {"template": "missing_documents", "subject": "Docs",
+                                                           "missing": ["income"], "body": "See {{portal_link}}"})
+    assert f"/appointment/{token}" in last_email(app, "guest@test.io")["body_text"]
+    logout(client)
+    # Guest cancels from the private page
+    post(client, f"/appointment/{token}", {"action": "cancel", "reason": "Found coverage"})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt["id"],), one=True)[0] == "cancelled"
+    assert last_email(app, "guest@test.io")["template_key"] == "appointment_cancelled"
+
+
+def test_guest_can_create_account_later(client, app):
+    create_staff(client, app)
+    guest_book(client)
+    client.get("/register")
+    r = post(client, "/register", {"first_name": "Gina", "last_name": "Guest", "email": "guest@test.io",
+                                   "password": "Secret12345", "confirm_password": "Secret12345", "consent": "1"})
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+    # Not signed in until they prove they own the email
+    assert client.get("/portal/").status_code == 302
+    mail = last_email(app, "guest@test.io")
+    assert mail["template_key"] == "account_claim"
+    link = re.search(r"/reset-password/[\w-]+", mail["body_text"]).group(0)
+    post(client, link, {"password": "Mine12345xx", "confirm_password": "Mine12345xx"})
+    user = db(app, "SELECT * FROM users WHERE email='guest@test.io'", one=True)
+    assert user["is_guest"] == 0 and user["email_verified"] == 1
+    login(client, "guest@test.io", "Mine12345xx")
+    assert b"Gina" in client.get("/portal/appointments").data
+    assert db(app, "SELECT COUNT(*) FROM appointments WHERE customer_id=?", (user["id"],), one=True)[0] == 1
+
+
+def test_staff_can_invite_guest(client, app):
+    create_staff(client, app)
+    guest_book(client)
+    guest = db(app, "SELECT * FROM users WHERE email='guest@test.io'", one=True)
+    login(client, "broker@test.io", "Broker12345")
+    post(client, f"/staff/customers/{guest['id']}", {"action": "invite"})
+    assert last_email(app, "guest@test.io")["template_key"] == "account_claim"
+
+
+def test_guest_booking_rules(client, app):
+    create_staff(client, app)
+    register_customer(client, app)          # maria@test.io has an account
+    logout(client)
+    r = guest_book(client, email="maria@test.io")
+    assert r.status_code == 400 and b"already uses this email" in r.data
+    assert guest_book(client, website="http://spam").status_code == 400       # honeypot
+    assert guest_book(client, phone="12").status_code == 400                   # phone required
+    assert guest_book(client, consent="").status_code == 400
+    # Admin turns guest booking off
+    login(client, "admin@test.io", "Admin12345!")
+    data = {"slot_minutes": "30", "min_notice_hours": "0", "max_days_ahead": "60", "timezone": "America/New_York"}
+    for d in ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]:
+        data.update({f"{d}_open_flag": "1", f"{d}_open": "09:00", f"{d}_close": "17:00"})
+    post(client, "/admin/settings", data)
+    logout(client)
+    page = client.get("/book")
+    assert b"Book without an account" not in page.data and b"Create account" in page.data
+    assert guest_book(client).status_code == 403
+
+
+def test_existing_database_is_upgraded(tmp_path):
+    import sqlite3
+    base = {"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "t", "ENABLE_SCHEDULER": False}
+    create_app(dict(base))
+    conn = sqlite3.connect(tmp_path / "broker.db")
+    conn.execute("DROP INDEX ix_appt_manage_token")
+    conn.execute("ALTER TABLE appointments DROP COLUMN manage_token")
+    conn.execute("ALTER TABLE users DROP COLUMN is_guest")
+    conn.commit(); conn.close()
+    create_app(dict(base))   # start-up adds the missing columns
+    conn = sqlite3.connect(tmp_path / "broker.db")
+    assert "is_guest" in {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+    assert "manage_token" in {r[1] for r in conn.execute("PRAGMA table_info(appointments)")}

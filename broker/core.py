@@ -216,7 +216,7 @@ def client_ip():
 def audit(action, category, details="", user=None):
     """Record an action. `user` defaults to the signed-in user."""
     if user is None and has_request_context():
-        user = g.get("user")
+        user = g.get("user") or g.get("actor")   # actor = guest using a private appointment link
     ua = request.headers.get("User-Agent", "")[:300] if has_request_context() else "scheduler"
     execute(
         "INSERT INTO audit_log(user_id, username, role, action, category, details, ip_address, user_agent, created_at)"

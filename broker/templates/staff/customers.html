@@ -20,7 +20,7 @@
             <td>{{ c.preferred_language }}</td>
             <td>{{ c.doc_count }}</td>
             <td>{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
-            <td>{% if not c.is_active %}<span class="badge badge-cancelled">Disabled</span>{% elif not c.email_verified %}<span class="badge badge-pending">Unverified</span>{% else %}<span class="badge badge-confirmed">Active</span>{% endif %}</td>
+            <td>{% if c.is_guest %}<span class="badge badge-guest">Guest</span>{% elif not c.is_active %}<span class="badge badge-cancelled">Disabled</span>{% elif not c.email_verified %}<span class="badge badge-pending">Unverified</span>{% else %}<span class="badge badge-confirmed">Active</span>{% endif %}</td>
             <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=c.id) }}">Open</a></td>
           </tr>
         {% endfor %}

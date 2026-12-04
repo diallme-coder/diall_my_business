@@ -56,7 +56,7 @@
       chosenDay = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
       startInput.value = ""; updateSummary();
       slotsBox.innerHTML = '<p class="muted">Loading times…</p>';
-      fetch(booking.getAttribute("data-slots-url") || "/portal/api/slots?date=" + btn.getAttribute("data-day"), { credentials: "same-origin" })
+      fetch("/api/slots?date=" + encodeURIComponent(btn.getAttribute("data-day")), { credentials: "same-origin" })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           slotsBox.innerHTML = "";
