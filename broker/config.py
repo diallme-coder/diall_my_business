@@ -36,7 +36,9 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.environ.get("SESSION_HOURS", "8")))
 
     # Public URL used in emails and OAuth redirects, e.g. https://portal.myagency.com
-    PUBLIC_BASE_URL = (os.environ.get("PUBLIC_BASE_URL") or "http://localhost:5000").rstrip("/")
+    # On Render, RENDER_EXTERNAL_URL is provided automatically.
+    PUBLIC_BASE_URL = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+                       or "http://localhost:5000").rstrip("/")
     # Number of reverse proxies in front of the app (Render/Heroku/Nginx = 1).
     # Needed so audit logs record the real client IP address.
     PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "0"))
