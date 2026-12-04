@@ -438,3 +438,23 @@ def test_every_portal_page_renders(client, app):
                 "/admin/branding", "/admin/settings", "/admin/email-templates", "/admin/email-templates/appointment_confirmed",
                 "/account", "/notifications"]:
         assert client.get(url).status_code == 200, url
+
+
+def test_bootstrap_promotes_existing_customer_when_no_admin(tmp_path):
+    base = {"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "t", "ENABLE_SCHEDULER": False}
+    app = create_app(dict(base))   # no ADMIN_PASSWORD yet -> no admin
+    c = app.test_client()
+    register_customer(c, app, email="boss@test.io")
+    assert db(app, "SELECT role FROM users WHERE email='boss@test.io'", one=True)[0] == "customer"
+    app2 = create_app(dict(base, ADMIN_EMAIL="Boss@test.io", ADMIN_PASSWORD="Start12345x"))
+    row = db(app2, "SELECT * FROM users WHERE email='boss@test.io'", one=True)
+    assert row["role"] == "admin" and row["must_change_password"] == 1
+    c2 = app2.test_client()
+    assert login(c2, "boss@test.io", "Secret12345").status_code == 401   # old self-chosen password no longer works
+    login(c2, "boss@test.io", "Start12345x")
+    post(c2, "/account/password", {"current_password": "Start12345x", "password": "Mine12345xyz",
+                                   "confirm_password": "Mine12345xyz"})
+    assert c2.get("/admin/users").status_code == 200
+    # Restarting again does not touch an existing admin
+    create_app(dict(base, ADMIN_EMAIL="boss@test.io", ADMIN_PASSWORD="Start12345x"))
+    assert login(app2.test_client(), "boss@test.io", "Mine12345xyz").status_code == 302

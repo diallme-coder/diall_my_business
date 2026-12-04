@@ -126,8 +126,15 @@ def _error_handler(code, title, text):
 
 
 def _bootstrap_admin(app):
-    """Create the first administrator from ADMIN_EMAIL / ADMIN_PASSWORD if no admin exists."""
-    email, password = app.config["ADMIN_EMAIL"], app.config["ADMIN_PASSWORD"]
+    """Make sure the ADMIN_EMAIL account is an administrator when no administrator exists yet.
+
+    - No account with that email: create it as an admin.
+    - The email already belongs to a customer (e.g. it was registered on the website first):
+      promote it to admin and reset its password to ADMIN_PASSWORD. Resetting the password and
+      ending its sessions means someone else who registered that email cannot keep using it.
+    The starting password must be replaced at first sign-in.
+    """
+    email, password = (app.config["ADMIN_EMAIL"] or "").strip().lower(), app.config["ADMIN_PASSWORD"]
     if not (email and password):
         return
     from .db import connect, utcnow_str
@@ -135,15 +142,27 @@ def _bootstrap_admin(app):
     conn = connect(app.config["DATABASE"])
     try:
         if conn.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0] == 0:
-            conn.execute(
-                "INSERT OR IGNORE INTO users(email, password_hash, role, first_name, last_name, email_verified,"
-                " must_change_password, created_at) VALUES (?,?,?,?,?,1,1,?)",
-                (email.strip().lower(), hash_password(password), "admin", "Site", "Administrator", utcnow_str()),
-            )
+            existing = conn.execute("SELECT id, role FROM users WHERE email=?", (email,)).fetchone()
+            if existing:
+                conn.execute(
+                    "UPDATE users SET role='admin', permissions='', password_hash=?, email_verified=1, is_active=1,"
+                    " must_change_password=1, session_version=session_version+1, last_login_at=NULL WHERE id=?",
+                    (hash_password(password), existing["id"]))
+                conn.execute(
+                    "INSERT INTO audit_log(user_id, username, role, action, category, details, ip_address, created_at)"
+                    " VALUES (?,?,?,?,?,?,?,?)",
+                    (existing["id"], email, "admin", "user_promoted_admin", "user",
+                     f"{email} promoted from {existing['role']} to administrator from server settings (ADMIN_EMAIL)",
+                     "system", utcnow_str()))
+            else:
+                conn.execute(
+                    "INSERT INTO users(email, password_hash, role, first_name, last_name, email_verified,"
+                    " must_change_password, created_at) VALUES (?,?,?,?,?,1,1,?)",
+                    (email, hash_password(password), "admin", "Site", "Administrator", utcnow_str()))
             conn.commit()
         # The starting password comes from server settings, so it must be replaced at first sign-in.
         conn.execute("UPDATE users SET must_change_password=1 WHERE email=? AND role='admin' AND last_login_at IS NULL",
-                     (email.strip().lower(),))
+                     (email,))
         conn.commit()
     finally:
         conn.close()
