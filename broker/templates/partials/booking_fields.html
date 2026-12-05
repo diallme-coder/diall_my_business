@@ -17,17 +17,59 @@
   </div>
 </section>
 
-<section class="panel">
+<section class="panel booking-cal-panel">
   <h2><span class="step-num">2</span> Pick a date and time</h2>
   {% if days %}
-    <div class="day-strip" role="radiogroup" aria-label="Available dates">
-      {% for d in days %}
-        <button type="button" class="day-btn" data-day="{{ d.value }}"><small>{{ d.weekday }}</small><strong>{{ d.day }}</strong><small>{{ d.month }}</small></button>
-      {% endfor %}
+    {% set months = calendar_months(days) %}
+    {% set chosen_day = (form.start|plain_date_iso) if form.start else '' %}
+    <div class="scheduler" data-scheduler data-initial-day="{{ chosen_day }}" data-initial-start="{{ form.start or '' }}">
+      <aside class="sch-info">
+        <h3 class="sch-title">{{ site.agency_name }}</h3>
+        <p class="sch-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg>
+          {{ site.slot_minutes }} Mins</p>
+        <p class="sch-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14zm0-12H5V6h14z"/></svg>
+          <span data-sum-date>Choose a date</span></p>
+        <p class="sch-line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a1 1 0 0 1 1 1v3.6l2.5 1.5-1 1.7L11 12.7V8a1 1 0 0 1 1-1zm0-5a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/></svg>
+          <span data-sum-time>Choose a time</span></p>
+        <p class="sch-desc">Schedule an appointment with one of our licensed agents{% if site.carrier_name %} to talk about {{ site.carrier_name }} plans{% endif %}.
+          A licensed agent will confirm your request by email.</p>
+      </aside>
+
+      <div class="sch-cal">
+        <h3 class="sch-heading">Select Date &amp; Time</h3>
+        {% for m in months %}
+          <div class="sch-month" data-month="{{ m.key }}" {% if not loop.first %}hidden{% endif %}>
+            <div class="sch-nav">
+              <button type="button" class="sch-arrow" data-month-go="{{ loop.previtem.key if loop.previtem else '' }}" aria-label="Previous month" {% if loop.first %}disabled{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+              <span class="sch-month-label" aria-live="polite">{{ m.label }}</span>
+              <button type="button" class="sch-arrow" data-month-go="{{ loop.nextitem.key if loop.nextitem else '' }}" aria-label="Next month" {% if loop.last %}disabled{% endif %}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+            </div>
+            <table class="sch-grid" role="grid" aria-label="{{ m.label }}">
+              <thead><tr>{% for wd in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}<th scope="col">{{ wd }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for week in m.weeks %}<tr>
+                  {% for c in week %}<td>
+                    {% if c and c.open %}<button type="button" class="cal-day" data-day="{{ c.iso }}" aria-pressed="false"
+                        aria-label="{{ c.iso|long_day }}">{{ c.day }}</button>
+                    {% elif c %}<span class="cal-off" aria-hidden="true">{{ c.day }}</span>{% endif %}
+                  </td>{% endfor %}
+                </tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endfor %}
+        <p class="sch-tz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm6.9 6h-3a15.7 15.7 0 0 0-1.3-3.6A8 8 0 0 1 18.9 8zM12 4a14 14 0 0 1 1.9 4h-3.8A14 14 0 0 1 12 4zM4.3 14a8 8 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.3-3.6A15.7 15.7 0 0 0 8.1 8zM12 20a14 14 0 0 1-1.9-4h3.8A14 14 0 0 1 12 20zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6a15.7 15.7 0 0 0 1.3-3.6h3a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8 8 0 0 1 0 4z"/></svg>
+          <span><span class="muted">Time zone</span><br>{{ timezone_label() }}</span></p>
+      </div>
+
+      <div class="sch-times">
+        <p class="sch-times-day" data-times-day aria-live="polite">Pick a date</p>
+        <div class="sch-slots" data-slots aria-live="polite"><p class="muted small">Available times appear here.</p></div>
+      </div>
     </div>
-    <div class="slots" data-slots aria-live="polite"><p class="muted">Select a date to see available times.</p></div>
-    <input type="hidden" name="start" value="{{ form.start }}" data-start required>
-    <p class="small muted">Times shown in {{ site.timezone.replace('_', ' ') }} time.</p>
+    <input type="hidden" name="start" value="{{ form.start or '' }}" data-start required>
   {% else %}
     <p class="muted">No times are available online right now. Please call us at {{ site.contact_phone }}.</p>
   {% endif %}

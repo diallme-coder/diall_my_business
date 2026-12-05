@@ -31,7 +31,7 @@ def create_app(overrides=None):
     from . import db
     db.init_app(app)
 
-    from . import core, security
+    from . import appointments, core, security
     from .emails import get_template  # noqa: F401
 
     @app.before_request
@@ -99,6 +99,7 @@ def create_app(overrides=None):
         CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT, ENROLLMENT_STATUSES=core.ENROLLMENT_STATUSES,
         portal_palette=core.portal_palette, PORTAL_SCHEMES=core.PORTAL_SCHEMES,
         idle_seconds_left=security.idle_seconds_left, idle_minutes=security.idle_minutes,
+        calendar_months=appointments.calendar_months, timezone_label=appointments.timezone_label,
         offered_plans=core.offered_plans, carrier_disclosure=core.carrier_disclosure, plan_name=core.plan_name,
         booking_topics=core.booking_topics, is_medicare_topic=core.is_medicare_topic, medicare_plan_names=core.medicare_plan_names,
         PLAN_CATALOG=core.PLAN_CATALOG, PLAN_GROUPS=core.PLAN_GROUPS, NYSOH_CONTACT=core.NYSOH_CONTACT,
@@ -112,6 +113,8 @@ def create_app(overrides=None):
         dom=lambda v: str(core.to_local(v).day) if v else "",
         time_sec=lambda v: core.to_local(v).strftime("%H:%M:%S %Z") if v else "",
         weekday=lambda v: core.to_local(v).strftime("%a") if v else "",
+        plain_date_iso=lambda v: _local_iso(core, v),
+        long_day=lambda v: _long_day(v),
         filesize=lambda n: f"{n / 1024:.0f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB",
     )
 
@@ -236,3 +239,21 @@ def _register_cli(app):
         from .demo import seed
         for line in seed():
             click.echo(line)
+
+
+def _local_iso(core, value):
+    """UTC timestamp -> agency-local calendar date 'YYYY-MM-DD' ('' if not a timestamp)."""
+    try:
+        return core.to_local(value).date().isoformat() if value else ""
+    except (ValueError, TypeError, AttributeError):
+        return ""
+
+
+def _long_day(iso):
+    """'2026-12-09' -> 'Wednesday, December 9, 2026'."""
+    from datetime import date as _date
+    try:
+        d = _date.fromisoformat(iso)
+    except (ValueError, TypeError):
+        return ""
+    return f"{d.strftime('%A, %B')} {d.day}, {d.year}"

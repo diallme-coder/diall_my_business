@@ -39,46 +39,75 @@
     backdrop.addEventListener("click", closeSide);
   }
 
-  // Booking: date strip + time slots
+  // Booking: month calendar + time list (like a scheduling page)
   var booking = $("[data-booking]");
   if (booking) {
     var slotsBox = $("[data-slots]", booking), startInput = $("[data-start]", booking);
     var summary = $("[data-summary]", booking), submit = $("[data-submit]", booking);
-    var chosenDay = null, chosenLabel = "";
+    var sched = $("[data-scheduler]", booking);
+    var sumDate = $("[data-sum-date]", booking), sumTime = $("[data-sum-time]", booking), timesDay = $("[data-times-day]", booking);
+    var chosenDay = null, chosenLabel = "", loadToken = 0;
+    var fmtDay = function (iso, opts) { return new Date(iso + "T12:00:00").toLocaleDateString(undefined, opts); };
     function updateSummary() {
       var type = $("input[name=appt_type]:checked", booking);
       var typeLabel = type ? type.closest("label").querySelector("strong").textContent : "";
-      if (startInput.value && chosenDay) {
-        summary.hidden = false;
-        summary.textContent = "Requesting: " + typeLabel + " on " + chosenDay + " at " + chosenLabel;
-      } else { summary.hidden = true; }
+      if (sumTime) sumTime.textContent = startInput.value && chosenLabel ? chosenLabel : "Choose a time";
+      if (summary) {
+        if (startInput.value && chosenDay) {
+          summary.hidden = false;
+          summary.textContent = "Requesting: " + typeLabel + " on " + chosenDay + " at " + chosenLabel;
+        } else { summary.hidden = true; }
+      }
       if (submit) submit.disabled = !startInput.value;
     }
-    function loadSlots(btn) {
-      $$(".day-btn", booking).forEach(function (b) { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
-      btn.classList.add("on"); btn.setAttribute("aria-checked", "true");
-      var d = new Date(btn.getAttribute("data-day") + "T12:00:00");
-      chosenDay = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-      startInput.value = ""; updateSummary();
-      slotsBox.innerHTML = '<p class="muted">Loading times…</p>';
-      fetch("/api/slots?date=" + encodeURIComponent(btn.getAttribute("data-day")), { credentials: "same-origin" })
+    function showMonth(key) {
+      $$("[data-month]", booking).forEach(function (m) { m.hidden = m.getAttribute("data-month") !== key; });
+    }
+    function selectDay(btn, keepStart) {
+      var iso = btn.getAttribute("data-day");
+      $$(".cal-day", booking).forEach(function (b) { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); });
+      btn.classList.add("on"); btn.setAttribute("aria-pressed", "true");
+      chosenDay = fmtDay(iso, { weekday: "long", month: "long", day: "numeric" });
+      if (sumDate) sumDate.textContent = fmtDay(iso, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      if (timesDay) timesDay.textContent = chosenDay;
+      var wanted = keepStart ? startInput.value : "";
+      startInput.value = ""; chosenLabel = ""; updateSummary();
+      slotsBox.innerHTML = '<p class="muted small">Loading times…</p>';
+      var token = ++loadToken;
+      fetch("/api/slots?date=" + encodeURIComponent(iso), { credentials: "same-origin" })
         .then(function (r) { return r.json(); })
         .then(function (data) {
+          if (token !== loadToken) return;            // a newer day was clicked meanwhile
           slotsBox.innerHTML = "";
-          if (!data.slots.length) { slotsBox.innerHTML = '<p class="muted">No times left on this day. Please pick another date.</p>'; return; }
+          if (!data.slots.length) { slotsBox.innerHTML = '<p class="muted small">No times left on this day. Please pick another date.</p>'; return; }
           data.slots.forEach(function (s) {
             var b = document.createElement("button");
-            b.type = "button"; b.className = "slot-btn"; b.textContent = s.label;
-            b.addEventListener("click", function () {
-              $$(".slot-btn", slotsBox).forEach(function (x) { x.classList.remove("on"); });
-              b.classList.add("on"); startInput.value = s.value; chosenLabel = s.label; updateSummary();
-            });
+            b.type = "button"; b.className = "time-btn"; b.textContent = s.label;
+            b.setAttribute("aria-pressed", "false");
+            var choose = function () {
+              $$(".time-btn", slotsBox).forEach(function (x) { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+              b.classList.add("on"); b.setAttribute("aria-pressed", "true");
+              startInput.value = s.value; chosenLabel = s.label; updateSummary();
+            };
+            b.addEventListener("click", choose);
             slotsBox.appendChild(b);
+            if (wanted && s.value === wanted) choose();
           });
         })
-        .catch(function () { slotsBox.innerHTML = '<p class="muted">Could not load times. Please refresh the page.</p>'; });
+        .catch(function () { slotsBox.innerHTML = '<p class="muted small">Could not load times. Please refresh the page.</p>'; });
     }
-    $$(".day-btn", booking).forEach(function (btn) { btn.addEventListener("click", function () { loadSlots(btn); }); });
+    $$(".cal-day", booking).forEach(function (btn) { btn.addEventListener("click", function () { selectDay(btn, false); }); });
+    $$("[data-month-go]", booking).forEach(function (a) {
+      a.addEventListener("click", function () { var k = a.getAttribute("data-month-go"); if (k) showMonth(k); });
+    });
+    if (sched) {
+      var initial = sched.getAttribute("data-initial-day");
+      var startBtn = (initial && $('.cal-day[data-day="' + initial + '"]', booking)) || $(".cal-day", booking);
+      if (startBtn) {
+        showMonth(startBtn.closest("[data-month]").getAttribute("data-month"));
+        selectDay(startBtn, !!sched.getAttribute("data-initial-start"));
+      }
+    }
     // Medicare topics need a Scope of Appointment
     var topic = $("select[name=topic]", booking), soa = $("[data-soa]", booking);
     if (topic && soa) {
@@ -88,8 +117,6 @@
       topic.addEventListener("change", syncSoa); syncSoa();
     }
     $$("input[name=appt_type]", booking).forEach(function (r) { r.addEventListener("change", updateSummary); });
-    var first = $(".day-btn", booking);
-    if (first) loadSlots(first);
     booking.addEventListener("submit", function (e) {
       if (!startInput.value) { e.preventDefault(); alert("Please choose a date and time."); }
     });

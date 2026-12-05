@@ -126,6 +126,9 @@ Administrators have everything. Each staff account gets any of these permissions
 ### Backups
 **Admin → Backups**: save a backup to your external disk, keep copies on the server, restore from a file or a saved backup (one database transaction, rolled back on any error), and run daily automatic backups. See **[BACKUPS.md](BACKUPS.md)** for the API endpoints and the Render cron configuration.
 
+## Booking calendar
+Step 2 of booking (public guest form and customer portal) is a scheduling card: on the left the agency name, meeting length, the chosen date and time and a short description; in the middle a month calendar (Sunday first) where open days are tinted circles and the chosen day is filled; on the right the open times for that day as a list of buttons; the agency time zone below the calendar. Months with open days can be paged with the arrows. On phones the parts stack and times show two per row.
+
 ## Calendar integration (Google & Outlook)
 
 Each broker connects their own calendar under **Calendar sync**. Approved appointments then appear on it automatically, rescheduling updates the event, and cancelling removes it.

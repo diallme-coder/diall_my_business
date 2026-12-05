@@ -302,3 +302,31 @@ def send_due_reminders():
         audit("appointment_reminder_sent", "email", f"24-hour reminder for appointment #{appt['id']}")
         sent += 1
     return sent
+
+
+def calendar_months(days):
+    """Month grids (Sunday first) for the booking calendar. `days` = open days from the date picker.
+    Each cell is None (outside the month) or {day, iso, open}."""
+    import calendar
+    from datetime import date as _date
+    open_days = {d["value"] for d in days}
+    if not open_days:
+        return []
+    first, last = _date.fromisoformat(min(open_days)), _date.fromisoformat(max(open_days))
+    cal = calendar.Calendar(firstweekday=6)
+    months, y, m = [], first.year, first.month
+    while (y, m) <= (last.year, last.month):
+        weeks = []
+        for week in cal.monthdatescalendar(y, m):
+            weeks.append([None if d.month != m else {"day": d.day, "iso": d.isoformat(), "open": d.isoformat() in open_days}
+                          for d in week])
+        months.append({"key": f"{y}-{m:02d}", "label": _date(y, m, 1).strftime("%B %Y"), "weeks": weeks})
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return months
+
+
+def timezone_label():
+    """e.g. 'GMT-05:00 America/New_York (EST)'."""
+    now = datetime.now(timezone.utc).astimezone(agency_tz())
+    off = now.strftime("%z")
+    return f"GMT{off[:3]}:{off[3:]} {get_settings().get('timezone', 'America/New_York')} ({now.strftime('%Z')})"

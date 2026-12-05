@@ -602,3 +602,52 @@ body.density-compact .appt-list li a { padding-top: .45rem; padding-bottom: .45r
 .idle-dialog h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
 .idle-dialog strong { font-variant-numeric: tabular-nums; }
 .idle-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
+
+/* ---------- Booking scheduler (calendar card) ---------- */
+.scheduler { display: grid; grid-template-columns: 250px minmax(0, 1fr) 220px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); overflow: hidden; margin-top: .4rem; }
+.sch-info { padding: 1.5rem 1.4rem; border-right: 1px solid var(--border); }
+.sch-title { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 600; }
+.sch-line { display: flex; align-items: center; gap: .55rem; margin: 0 0 .65rem; color: var(--muted); font-weight: 600; font-size: .9rem; }
+.sch-line svg { width: 17px; height: 17px; fill: currentColor; flex: none; }
+.sch-desc { color: var(--muted); font-size: .86rem; line-height: 1.6; margin: 1.2rem 0 0; }
+.sch-cal { padding: 1.5rem 1.4rem 1.2rem; }
+.sch-heading { margin: 0 0 1rem; font-size: 1.05rem; font-weight: 600; }
+.sch-nav { display: flex; align-items: center; justify-content: center; gap: 1.6rem; margin-bottom: .9rem; }
+.sch-month-label { font-weight: 600; min-width: 150px; text-align: center; }
+.sch-arrow { background: none; border: 0; cursor: pointer; padding: .3rem; border-radius: 50%; color: var(--text); display: grid; place-items: center; }
+.sch-arrow svg { width: 22px; height: 22px; fill: currentColor; }
+.sch-arrow:hover:not(:disabled) { background: var(--raised); }
+.sch-arrow:disabled { opacity: .3; cursor: default; }
+.sch-arrow:focus-visible, .cal-day:focus-visible, .time-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent); outline-offset: 2px; }
+.sch-grid { width: 100%; border-collapse: separate; border-spacing: 0 6px; table-layout: fixed; }
+.sch-grid th { font-size: .8rem; font-weight: 600; color: var(--text); padding-bottom: .5rem; text-align: center; }
+.sch-grid td { text-align: center; padding: 0; height: 48px; }
+.cal-day, .cal-off { width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .95rem; }
+.cal-day { border: 0; cursor: pointer; font-weight: 700; font-family: inherit;
+  background: color-mix(in srgb, var(--primary) 9%, var(--surface)); color: var(--primary); transition: background .12s, color .12s; }
+.cal-day:hover { background: color-mix(in srgb, var(--primary) 20%, var(--surface)); }
+.cal-day.on { background: var(--primary); color: var(--on-primary, #fff); }
+.cal-off { color: color-mix(in srgb, var(--muted) 65%, var(--surface)); }
+.sch-tz { display: flex; gap: .55rem; align-items: flex-start; margin: 1rem 0 0; font-size: .86rem; }
+.sch-tz svg { width: 16px; height: 16px; fill: var(--muted); margin-top: .15rem; flex: none; }
+.sch-times { padding: 1.5rem 1.2rem; border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+.sch-times-day { font-weight: 600; font-size: .92rem; margin: 0 0 .9rem; }
+.sch-slots { display: grid; gap: .65rem; align-content: start; max-height: 430px; overflow-y: auto; padding: 2px; }
+.time-btn { width: 100%; height: 48px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--surface));
+  background: var(--surface); color: var(--primary); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; transition: all .12s; }
+.time-btn:hover { border-width: 2px; border-color: var(--primary); }
+.time-btn.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+@media (max-width: 1050px) {
+  .scheduler { grid-template-columns: minmax(0, 1fr) 220px; }
+  .sch-info { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sch-info .sch-desc { margin-top: .4rem; }
+}
+@media (max-width: 640px) {
+  .scheduler { grid-template-columns: minmax(0, 1fr); }
+  .sch-times { border-left: 0; border-top: 1px solid var(--border); }
+  .sch-slots { grid-template-columns: repeat(2, 1fr); max-height: none; }
+  .sch-cal { padding: 1.2rem .8rem; }
+  .cal-day, .cal-off { width: 38px; height: 38px; font-size: .9rem; }
+  .sch-grid td { height: 42px; }
+}
