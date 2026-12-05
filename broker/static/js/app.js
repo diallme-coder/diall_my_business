@@ -413,6 +413,45 @@
     window.addEventListener("storage", function (e) { if (e.key === KEY) tick(); });
   }
 
+  // Home page motion: 3D tilt that follows the pointer, pause when off screen, reveal sections on scroll.
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var scene = $("[data-hero-scene]");
+  if (scene && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { scene.classList.toggle("paused", !e.isIntersecting); });
+    }).observe(scene);
+  }
+  var stage = $("[data-tilt]");
+  if (stage && !reduceMotion && window.matchMedia("(pointer: fine)").matches) {
+    var hero = stage.closest(".hero") || document.body, frame = null;
+    hero.addEventListener("pointermove", function (e) {
+      if (frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = null;
+        var r = hero.getBoundingClientRect();
+        var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        stage.style.setProperty("--ry", (x * 14).toFixed(2) + "deg");
+        stage.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg");
+      });
+    });
+    hero.addEventListener("pointerleave", function () {
+      stage.style.setProperty("--ry", "0deg"); stage.style.setProperty("--rx", "0deg");
+    });
+  }
+  var revealEls = $$("[data-reveal]");
+  if (revealEls.length && "IntersectionObserver" in window && !reduceMotion) {
+    document.documentElement.classList.add("reveal-ready");
+    var ro = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var siblings = Array.prototype.indexOf.call(e.target.parentNode.children, e.target);
+        e.target.style.transitionDelay = Math.min(siblings, 4) * 90 + "ms";
+        e.target.classList.add("in"); ro.unobserve(e.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    revealEls.forEach(function (el) { ro.observe(el); });
+  }
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {

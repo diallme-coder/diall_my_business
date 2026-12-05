@@ -126,6 +126,12 @@ Administrators have everything. Each staff account gets any of these permissions
 ### Backups
 **Admin → Backups**: save a backup to your external disk, keep copies on the server, restore from a file or a saved backup (one database transaction, rolled back on any error), and run daily automatic backups. See **[BACKUPS.md](BACKUPS.md)** for the API endpoints and the Render cron configuration.
 
+## Home page animation
+The home page hero has a looping motion scene in the style of 3D web headers: a floating glass "Your coverage journey" card that ticks off its steps (eligibility, documents, plan options, application) every 12 seconds with a light sweep, an orbiting ring of light, three floating glass chips, soft glowing orbs, drifting particles and a connected-dots network. It tilts in 3D toward the mouse pointer. The hero text eases in on load and the sections below fade up as you scroll.
+- Pure CSS and a few lines of JavaScript: no outside libraries, no video files, so it loads fast and stays within the site's security rules. Colours follow the website theme.
+- It pauses when scrolled out of view, and people who turned on "reduce motion" on their device see the finished, still version.
+- It is illustration only: no insurance company logo or card, no claims.
+
 ## Booking calendar
 Step 2 of booking (public guest form and customer portal) is a scheduling card: on the left the agency name, meeting length, the chosen date and time and a short description; in the middle a month calendar (Sunday first) where open days are tinted circles and the chosen day is filled; on the right the open times for that day as a list of buttons; the agency time zone below the calendar. Months with open days can be paged with the arrows. On phones the parts stack and times show two per row.
 
