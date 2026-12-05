@@ -69,6 +69,11 @@ class Config:
     ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
+    # Backups. BACKUP_DIR defaults to DATA_DIR/backups. BACKUP_CRON_TOKEN enables /api/backups/cron.
+    BACKUP_DIR = os.environ.get("BACKUP_DIR", "")
+    BACKUP_CRON_TOKEN = os.environ.get("BACKUP_CRON_TOKEN", "")
+    BACKUP_MAX_UPLOAD_MB = int(os.environ.get("BACKUP_MAX_UPLOAD_MB", "2048"))
+
     # Login protection
     LOGIN_MAX_ATTEMPTS = int(os.environ.get("LOGIN_MAX_ATTEMPTS", "5"))
     LOGIN_LOCK_MINUTES = int(os.environ.get("LOGIN_LOCK_MINUTES", "15"))

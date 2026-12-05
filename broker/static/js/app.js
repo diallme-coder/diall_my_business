@@ -129,6 +129,40 @@
     roleSelect.addEventListener("change", sync); sync();
   }
 
+  // Backups: "Save to external disk" lets the admin pick the folder (e.g. an external drive)
+  var saveBtn = $("[data-save-external]");
+  if (saveBtn && window.showSaveFilePicker && window.fetch) {
+    saveBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      var form = saveBtn.form, status = $("[data-backup-status]");
+      var stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+      window.showSaveFilePicker({
+        suggestedName: "broker-backup-" + stamp + "-manual.zip",
+        types: [{ description: "Backup file", accept: { "application/zip": [".zip"] } }]
+      }).then(function (handle) {
+        saveBtn.disabled = true;
+        status.textContent = "Creating the backup… this can take a few minutes with many documents.";
+        return fetch(form.action, {
+          method: "POST", body: new FormData(form), credentials: "same-origin",
+          headers: { "X-Requested-With": "fetch" }
+        }).then(function (r) {
+          if (!r.ok) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              throw new Error(j.error || ("Backup failed (" + r.status + ")"));
+            });
+          }
+          status.textContent = "Saving to your disk…";
+          return handle.createWritable().then(function (w) { return r.body.pipeTo(w); });
+        }).then(function () {
+          status.textContent = "✓ Backup saved as " + handle.name + ". Keep the drive somewhere safe.";
+        });
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return;          // the admin closed the save window
+        status.textContent = "⚠ " + (err && err.message ? err.message : "Backup failed.");
+      }).then(function () { saveBtn.disabled = false; });
+    });
+  }
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {

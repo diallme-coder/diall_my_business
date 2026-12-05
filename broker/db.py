@@ -274,6 +274,12 @@ DEFAULT_SETTINGS = {
     "tpmo_org_count": "",
     "tpmo_plan_count": "",
     "tpmo_sells_all": False,
+    # Backups
+    "backup_schedule_enabled": True,
+    "backup_time": "02:00",
+    "backup_keep": 7,
+    "backup_include_documents": True,
+    "backup_last_run_date": "",
 }
 
 DEFAULT_PAGES = {

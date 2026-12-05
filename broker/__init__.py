@@ -36,6 +36,8 @@ def create_app(overrides=None):
 
     @app.before_request
     def _before():
+        if request.endpoint == "backups.import_backup":   # backup files can be large
+            request.max_content_length = app.config["BACKUP_MAX_UPLOAD_MB"] * 1024 * 1024
         security.load_current_user()
         security.check_csrf()
         return security.enforce_route_policy()
@@ -107,12 +109,13 @@ def create_app(overrides=None):
             resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
         return resp
 
-    from .views import admin, auth, customer, public, staff
+    from .views import admin, auth, backups, customer, public, staff
     app.register_blueprint(public.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(customer.bp)
     app.register_blueprint(staff.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(backups.bp)
 
     for code, title, text in (
         (400, "Bad request", "Something about that request was not right."),

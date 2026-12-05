@@ -16,10 +16,30 @@ def run_once(app):
     from .appointments import send_due_reminders
     with app.app_context():
         try:
-            return send_due_reminders()
+            sent = send_due_reminders()
         except Exception as exc:  # keep the loop alive
             app.logger.exception("Reminder job failed: %s", exc)
-            return 0
+            sent = 0
+        try:
+            run_backup_if_due()
+        except Exception as exc:
+            app.logger.exception("Scheduled backup failed: %s", exc)
+        return sent
+
+
+def run_backup_if_due():
+    """Daily automatic backup at the time set in Admin → Backups (agency time zone)."""
+    from datetime import datetime, timezone
+    from . import backup as bk
+    from .core import agency_tz, get_settings
+    settings = get_settings()
+    now = datetime.now(timezone.utc).astimezone(agency_tz())
+    if not bk.scheduled_backup_due(now, settings):
+        return None
+    if not bk.claim_scheduled_run(now.date().isoformat()):
+        return None        # another worker already took today's run
+    from .views.backups import run_and_report
+    return run_and_report("scheduler")
 
 
 def _loop(app):

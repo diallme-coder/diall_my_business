@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 59 end-to-end, security and compliance tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 70 end-to-end, security, compliance and backup tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -81,6 +81,9 @@ Under **Admin → Website pages** you can edit the Homepage, About Us, Services,
 Administrators have everything. Each staff account gets any of these permissions: manage own and unassigned appointments, see and manage **all** brokers' appointments (for office managers), view customers, view documents, email customers, manage customer accounts, edit the website and view the audit log. A broker without the "all appointments" permission only sees appointments assigned to them, plus new unassigned requests, and can only assign appointments to themselves.
 
 ---
+
+### Backups
+**Admin → Backups**: save a backup to your external disk, keep copies on the server, restore from a file or a saved backup (one database transaction, rolled back on any error), and run daily automatic backups. See **[BACKUPS.md](BACKUPS.md)** for the API endpoints and the Render cron configuration.
 
 ## Calendar integration (Google & Outlook)
 

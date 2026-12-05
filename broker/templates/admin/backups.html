@@ -1,0 +1,99 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import empty %}
+{% block title %}Backups · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Backups{% endblock %}
+{% block content %}
+<div class="stats stats-4">
+  <div class="stat"><span>Last backup</span><strong class="stat-sm">{{ last.created_at|replace('T', ' ')|truncate(16, True, '') + ' UTC' if last else 'None yet' }}</strong></div>
+  <div class="stat"><span>Next automatic backup</span><strong class="stat-sm">{{ next_run }}</strong></div>
+  <div class="stat"><span>Backups on server</span><strong>{{ items|length }}</strong><small class="muted stat-note">using {{ used_bytes|filesize }}</small></div>
+  <div class="stat"><span>Free disk space</span><strong class="stat-sm">{{ '%.1f'|format(free_gb) }} GB</strong></div>
+</div>
+
+<div class="grid-even">
+  <section class="panel">
+    <h2>Back up now</h2>
+    <p class="muted small">A backup is one .zip file with the whole database, website images and, if you choose, customer documents.</p>
+    <form method="post" action="{{ url_for('backups.export') }}" data-backup-form class="form">
+      {{ csrf() }}
+      <label class="check"><input type="checkbox" name="include_documents" value="1" checked> Include customer documents</label>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit" data-save-external>💾 Save to external disk</button>
+        <button class="btn btn-light" type="submit" formaction="{{ url_for('backups.create') }}">Save a copy on the server</button>
+      </div>
+      <p class="small muted" data-backup-status aria-live="polite">“Save to external disk” lets you choose where to save the file, such as your external drive. In browsers without that option, the file downloads normally and you can move it to the drive.</p>
+    </form>
+    <div class="callout small">🔒 Backups contain customers' personal and immigration documents. Keep your external disk encrypted
+      (BitLocker on Windows, FileVault on Mac) and stored somewhere safe.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Automatic backups</h2>
+    <form method="post" action="{{ url_for('backups.settings') }}" class="form">
+      {{ csrf() }}
+      <label class="check"><input type="checkbox" name="backup_schedule_enabled" value="1" {% if site.backup_schedule_enabled %}checked{% endif %}> Back up automatically every day</label>
+      <div class="grid-2">
+        <label>Time ({{ site.timezone.replace('_', ' ') }})<input type="time" name="backup_time" value="{{ site.backup_time or '02:00' }}"></label>
+        <label>Keep the last<input type="number" name="backup_keep" min="1" max="90" value="{{ site.backup_keep or 7 }}"><small class="hint">automatic backups (older ones are deleted)</small></label>
+      </div>
+      <label class="check"><input type="checkbox" name="backup_include_documents" value="1" {% if site.backup_include_documents %}checked{% endif %}> Include customer documents</label>
+      <button class="btn btn-primary" type="submit">Save schedule</button>
+    </form>
+    <details class="mt"><summary>Use an external scheduler (Render Cron Job) instead</summary>
+      <p class="small">Status: {% if cron_enabled %}<span class="ok-text">enabled</span> (a token is set){% else %}<span class="muted">off: set <code>BACKUP_CRON_TOKEN</code> on the server to turn it on</span>{% endif %}.
+        If you use it, turn off the daily backup above so backups aren't made twice.</p>
+      <pre class="code small">curl -fsS -X POST -H "Authorization: Bearer $BACKUP_CRON_TOKEN" {{ cron_url }}</pre>
+    </details>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Restore (import) a backup</h2>
+  <div class="banner banner-warning small"><strong>Restoring replaces all current data</strong> (customers, appointments, documents, settings) with the backup's.
+    A safety backup of your current data is made first. If anything goes wrong, the restore is cancelled and nothing changes.
+    The audit log is never rolled back.</div>
+  <form method="post" action="{{ url_for('backups.import_backup') }}" enctype="multipart/form-data" class="form" data-confirm="Replace ALL current data with this backup?">
+    {{ csrf() }}
+    <div class="grid-3">
+      <label>Backup file (.zip, up to {{ max_upload_mb }} MB)<input type="file" name="backup" accept=".zip,application/zip" required></label>
+      <label>Type {{ confirm_word }} to confirm<input name="confirm" autocomplete="off" required></label>
+      <label>Your password<input type="password" name="password" autocomplete="current-password" required></label>
+    </div>
+    <button class="btn btn-danger" type="submit">Upload &amp; restore</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Backups saved on the server</h2>
+  <p class="small muted">These sit on the same server disk as your data. Keep regular copies on your external disk as well.</p>
+  {% if items %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Backup</th><th>Type</th><th>Created</th><th>Size</th><th>Documents</th><th></th></tr></thead>
+    <tbody>
+    {% for b in items %}
+      <tr>
+        <td class="small"><code>{{ b.name }}</code>{% if not b.valid %} <span class="badge badge-cancelled">Unreadable</span>{% endif %}
+          <div class="muted">{{ b.tables.get('users', 0) }} users · {{ b.tables.get('appointments', 0) }} appointments · {{ b.tables.get('documents', 0) }} documents</div></td>
+        <td><span class="badge badge-{{ {'manual':'completed','scheduled':'confirmed','pre-restore':'pending','upload':'guest'}.get(b.kind, 'guest') }}">{{ {'manual':'Manual','scheduled':'Automatic','pre-restore':'Safety (before restore)','upload':'Uploaded'}.get(b.kind, b.kind) }}</span></td>
+        <td class="nowrap small">{{ b.created_at|replace('T', ' ')|truncate(16, True, '') }} UTC<div class="muted">{{ b.created_by }}</div></td>
+        <td class="nowrap">{{ b.size|filesize }}</td>
+        <td>{{ 'Yes' if b.includes_documents else 'No' }}</td>
+        <td class="right nowrap">
+          <a class="btn btn-light btn-sm" href="{{ url_for('backups.download', name=b.name) }}">Download</a>
+          <details class="inline-details"><summary class="btn btn-light btn-sm">Restore</summary>
+            <form method="post" action="{{ url_for('backups.restore', name=b.name) }}" class="form mini-form" data-confirm="Replace ALL current data with {{ b.name }}?">
+              {{ csrf() }}
+              <input name="confirm" placeholder="Type {{ confirm_word }}" autocomplete="off" required>
+              <input type="password" name="password" placeholder="Your password" autocomplete="current-password" required>
+              <button class="btn btn-danger btn-sm" type="submit">Restore this backup</button>
+            </form>
+          </details>
+          <form method="post" action="{{ url_for('backups.delete', name=b.name) }}" class="inline-form" data-confirm="Delete {{ b.name }}?">{{ csrf() }}<button class="link-btn danger" type="submit">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty("No backups yet. Click “Save to external disk” to make your first one.") }}{% endif %}
+</section>
+{% endblock %}

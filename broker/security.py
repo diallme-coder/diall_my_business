@@ -189,8 +189,12 @@ def csrf_token():
     return session["csrf"]
 
 
+# Machine-to-machine endpoints authenticated by a secret token instead of a browser session.
+CSRF_EXEMPT = {"backups.cron"}
+
+
 def check_csrf():
-    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE") or request.endpoint in CSRF_EXEMPT:
         return
     if current_app.config.get("TESTING") and current_app.config.get("CSRF_DISABLED"):
         return

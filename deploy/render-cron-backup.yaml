@@ -1,0 +1,36 @@
+# OPTIONAL: Render Cron Job that triggers the nightly backup from outside the web app.
+#
+# You do NOT need this if "Back up automatically every day" is on in Admin -> Backups
+# (the web app runs its own free daily scheduler). Use this only if you prefer Render to
+# trigger backups. If you do, turn the in-app schedule off so backups aren't made twice.
+#
+# Why it calls a web address: Render cron jobs cannot attach the web service's disk,
+# so the cron job asks the web service to make the backup on its own disk.
+#
+# Cost: Render bills cron jobs per second of run time, with a $1/month minimum.
+#
+# How to use:
+# 1. Make a long random token (e.g. run:  python -c "import secrets; print(secrets.token_urlsafe(48))")
+# 2. Set BACKUP_CRON_TOKEN to that value on the WEB service (Environment tab), then redeploy it.
+# 3. Copy the service block below into render.yaml under `services:` and push, or create a
+#    Cron Job in the Render dashboard with the same schedule and command.
+# 4. Give the cron job the same BACKUP_CRON_TOKEN value.
+#
+# Schedule is in UTC. "0 7 * * *" = 07:00 UTC = 2:00 AM New York in winter (3:00 AM in summer).
+
+  - type: cron
+    name: diall-my-business-backup
+    runtime: python
+    region: virginia
+    plan: starter
+    schedule: "0 7 * * *"
+    buildCommand: echo "no build needed"
+    startCommand: >-
+      curl -fsS --max-time 900 -X POST
+      -H "Authorization: Bearer $BACKUP_CRON_TOKEN"
+      "$BACKUP_URL"
+    envVars:
+      - key: BACKUP_URL
+        value: https://diall-my-business-qnv9.onrender.com/api/backups/cron
+      - key: BACKUP_CRON_TOKEN
+        sync: false

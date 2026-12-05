@@ -8,7 +8,8 @@ from test_app import (app, book, client, create_staff, db, delivered_link, guest
 
 # Example values for URL parameters, so every route can be requested.
 SAMPLE = {"appt_id": "1", "doc_id": "1", "cid": "1", "uid": "1", "eid": "1", "nid": "1", "key": "follow_up",
-          "slug": "home", "provider": "google", "token": "x" * 30, "filename": "none.png"}
+          "slug": "home", "provider": "google", "token": "x" * 30, "filename": "none.png",
+          "name": "broker-backup-20260101-000000-manual.zip"}
 
 
 def all_routes(app):
