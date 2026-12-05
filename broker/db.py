@@ -419,6 +419,7 @@ COLUMN_MIGRATIONS = [
     ("appointments", "contact_consent", "TEXT NOT NULL DEFAULT ''"),
     ("users", "enrollment_status", "TEXT NOT NULL DEFAULT 'not_enrolled'"),
     ("users", "enrolled_at", "TEXT"),
+    ("users", "dashboard_prefs", "TEXT NOT NULL DEFAULT ''"),   # JSON: hidden widgets, table density
 ]
 POST_MIGRATION_SQL = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_appt_manage_token ON appointments(manage_token)",

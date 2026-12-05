@@ -1,5 +1,5 @@
 """Registration, sign in/out, email verification, password reset and account settings."""
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from ..core import audit, full_name
 from ..db import execute, query, utcnow_str
@@ -250,6 +250,26 @@ def notifications():
         return redirect(url_for("auth.notifications"))
     items = query("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100", (g.user["id"],))
     return render_template("auth/notifications.html", items=items)
+
+
+@bp.route("/account/live")
+@login_required
+def live():
+    """Small JSON snapshot polled by open portal pages, so counts update without reloading.
+    Only numbers the user may already see on their own pages are returned."""
+    from ..db import scalar
+    from ..security import has_perm
+    data = {"unread": scalar("SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0", (g.user["id"],))}
+    if g.user["role"] != "customer" and has_perm("appointments"):
+        from .staff import _local_day_bounds, scope_sql
+        scope, sargs = scope_sql()
+        t0, t1 = _local_day_bounds()
+        data["pending"] = scalar("SELECT COUNT(*) FROM appointments a WHERE a.status='pending'" + scope, sargs)
+        data["today"] = scalar("SELECT COUNT(*) FROM appointments a WHERE a.status IN ('confirmed','completed')"
+                               " AND a.start_at >= ? AND a.start_at < ?" + scope, (t0, t1, *sargs))
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/notifications/<int:nid>")

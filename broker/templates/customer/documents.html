@@ -7,7 +7,7 @@
   <section class="panel">
     <div class="panel-head"><h2>Uploaded documents</h2></div>
     {% if docs %}
-      <div class="table-wrap"><table class="table">
+      <div class="table-wrap"><table class="table" data-table data-page-size="15">
         <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
         <tbody>
           {% for d in docs %}
@@ -15,7 +15,7 @@
               <td><a href="{{ url_for('customer.document_file', doc_id=d.id) }}" target="_blank" rel="noopener" class="file-link">📄 {{ d.original_name }}</a>
                 <div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
               <td>{{ DOC_CATEGORIES.get(d.category, d.category) }}</td>
-              <td>{{ d.created_at|short_date }}</td>
+              <td data-sort="{{ d.created_at }}">{{ d.created_at|short_date }}</td>
               <td class="right">
                 <form method="post" action="{{ url_for('customer.delete_document', doc_id=d.id) }}" data-confirm="Remove {{ d.original_name }} from your list? We keep a copy only as long as the law requires.">{{ csrf() }}<button class="link-btn danger" type="submit">Remove</button></form>
               </td>

@@ -18,10 +18,10 @@
 <section class="panel">
   <div class="panel-head"><h2>History</h2></div>
   {% if past %}
-    <div class="table-wrap"><table class="table">
+    <div class="table-wrap"><table class="table" data-table data-page-size="15">
       <thead><tr><th>Date &amp; time</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
       <tbody>{% for a in past %}<tr>
-        <td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td>
+        <td data-sort="{{ a.start_at }}">{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td>
         <td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>
         <td class="right"><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">Details</a></td></tr>{% endfor %}</tbody>
     </table></div>

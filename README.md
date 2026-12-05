@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 99 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 106 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -76,6 +76,16 @@ Every sign-in (including failed ones), appointment change, user or permission ch
 
 ### Website CMS & themes
 Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Logo, colors & themes** you can upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
+
+### Dashboards (admin, staff and customer)
+- **Key numbers at a glance:** today's appointments, pending requests (with how long the oldest has waited), confirmed next 7 days, new requests and finished consultations with a trend vs the previous 7 days and a 14-day sparkline, customers, enrolled (and % of customers), documents received.
+- **Charts:** requests per week (8 weeks), request status (donut, 30 days), meeting type, enrollment stages. Drawn on the server as SVG — no external chart library — and each has a text summary for screen readers.
+- **Smart insights:** automatic checks that point to what needs attention, each with a button to fix it: requests starting within 48 hours, requests waiting over 24 hours, confirmed appointments with no documents, unusual rise or drop in requests, a high cancellation rate, customers stuck in Processing, and for admins failed emails and missing or old backups. These are fixed rules on your own data; no data is sent to an AI service.
+- **Live updates:** open pages refresh the pending count, today's count and the notification bell every 30 seconds without reloading, and show a small pop-up when a new request arrives.
+- **Personalise:** each staff member can hide dashboard sections and choose compact table rows (Dashboard → Customize). The menu can be collapsed to icons; the choice is remembered on that device.
+- **Tables:** click a column heading to sort; long lists are split into pages of 25.
+- **Customers** see a progress bar (account → email confirmed → booked → documents → consultation → enrolled), their next appointment, and personal next steps (for example which documents are still missing).
+- Brokers without the "all appointments" permission only see numbers for their own and unassigned appointments.
 
 ### Dashboard colour schemes & dark mode
 The staff, admin and customer portal has its own look, separate from the public website. Under **Logo, colors & themes → Dashboard colour scheme** an admin picks one of 7 admin-dashboard palettes (AdminLTE (default), CoreUI, Tabler, Adminator, Ant Design Pro, Gentelella, Haze), or *Match website colours*. Every user can switch **light / dark mode** with the moon/sun button in the top bar; the choice is remembered on that device, and the device's own dark-mode setting is used until they choose.

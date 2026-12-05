@@ -18,7 +18,7 @@
     <span class="muted small">{{ rows|length }} customer{{ '' if rows|length == 1 else 's' }}</span>
   </form>
   {% if rows %}
-    <div class="table-wrap"><table class="table">
+    <div class="table-wrap"><table class="table" data-table>
       <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Enrolled since</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for c in rows %}
@@ -30,9 +30,9 @@
             <td>{{ c.email }}<div class="small muted">{{ c.phone }}</div></td>
             <td>{{ c.preferred_language }}</td>
             <td>{{ c.doc_count }}</td>
-            <td>{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
-            <td class="nowrap">{{ c.enrolled_at|plain_date if c.enrollment_status == 'enrolled' and c.enrolled_at else '—' }}</td>
-            <td>{{ enrollment_badge(c.enrollment_status) }}</td>
+            <td data-sort="{{ c.last_appt or '' }}">{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
+            <td class="nowrap" data-sort="{{ c.enrolled_at or '' }}">{{ c.enrolled_at|plain_date if c.enrollment_status == 'enrolled' and c.enrolled_at else '—' }}</td>
+            <td data-sort="{{ c.enrollment_status }}">{{ enrollment_badge(c.enrollment_status) }}</td>
             <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=c.id) }}">Open</a></td>
           </tr>
         {% endfor %}

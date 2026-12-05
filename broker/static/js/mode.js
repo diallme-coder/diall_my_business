@@ -1,10 +1,12 @@
-/* Runs in <head> before the page paints, so dark mode never flashes white.
-   Saved choice wins; otherwise follow the device setting. */
+/* Runs in <head> before the page paints, so dark mode and the collapsed menu never flash.
+   Saved choices win; otherwise follow the device setting. */
 (function () {
-  var mode = "light";
+  var root = document.documentElement, mode = "light", side = "open";
   try {
     mode = localStorage.getItem("portal-mode") ||
       (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  } catch (e) { /* storage blocked: stay light */ }
-  document.documentElement.setAttribute("data-mode", mode === "dark" ? "dark" : "light");
+    side = localStorage.getItem("portal-side") || "open";
+  } catch (e) { /* storage blocked: defaults */ }
+  root.setAttribute("data-mode", mode === "dark" ? "dark" : "light");
+  root.setAttribute("data-side", side === "collapsed" ? "collapsed" : "open");
 })();

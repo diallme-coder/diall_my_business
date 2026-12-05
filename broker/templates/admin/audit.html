@@ -16,14 +16,14 @@
   </form>
   <p class="small muted">{{ total }} entr{{ 'y' if total == 1 else 'ies' }} · times shown in {{ site.timezone.replace('_', ' ') }}</p>
   {% if rows %}
-  <div class="table-wrap"><table class="table table-dense">
+  <div class="table-wrap"><table class="table table-dense" data-table data-page-size="1000">
     <thead><tr><th>Username</th><th>Date</th><th>Time</th><th>IP address</th><th>Action performed</th><th>Details</th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>
         <td><strong>{{ r.username }}</strong>{% if r.role %}<div class="small muted">{{ r.role }}</div>{% endif %}</td>
-        <td class="nowrap">{{ r.created_at|short_date }}</td>
-        <td class="nowrap">{{ r.created_at|time_sec }}</td>
+        <td class="nowrap" data-sort="{{ r.created_at }}">{{ r.created_at|short_date }}</td>
+        <td class="nowrap" data-sort="{{ r.created_at[11:] }}">{{ r.created_at|time_sec }}</td>
         <td><code>{{ r.ip_address }}</code></td>
         <td><span class="act-tag act-tag-{{ r.category }}">{{ r.action.replace('_', ' ') }}</span></td>
         <td class="small" title="{{ r.user_agent }}">{{ r.details }}</td>

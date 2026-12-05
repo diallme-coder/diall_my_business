@@ -1,5 +1,6 @@
 {% extends "portal_layout.html" %}
 {% from "partials/macros.html" import status_badge, appt_type, empty, date_tile %}
+{% from "partials/charts.html" import insight_list %}
 {% block title %}Dashboard · {{ site.agency_name }}{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 {% block content %}
@@ -7,6 +8,39 @@
   <div><h1>Hello, {{ current_user.first_name }} 👋</h1><p class="muted">Here's everything about your health insurance consultation in one place.</p></div>
   <a class="btn btn-primary" href="{{ url_for('customer.book') }}">+ Book appointment</a>
 </div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Your progress</h2><span class="small muted">{{ ov.pct }}% complete</span></div>
+  <div class="journey">
+    <div class="journey-bar" role="progressbar" aria-valuenow="{{ ov.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Your progress"><span style="width: {{ ov.pct }}%"></span></div>
+    <ol class="journey-steps">
+      {% for s in ov.steps %}
+        <li class="{{ 'done' if s.done }}{{ ' current' if s.current }}"><span class="dot" aria-hidden="true">{{ '✓' if s.done else loop.index }}</span>
+          {{ s.label }}{% if s.detail and not s.done %}<small class="muted">{{ s.detail }}</small>{% endif %}
+          <span class="sr-only">{{ '(done)' if s.done else ('(in progress)' if s.current else '(to do)') }}</span></li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{% if ov.next %}
+<section class="panel">
+  <div class="next-appt">
+    {{ date_tile(ov.next.start_at) }}
+    <div><span class="small muted">Your next appointment</span>
+      <h2 class="m0">{{ ov.next.start_at|date }} at {{ ov.next.start_at|time }}</h2>
+      <span class="muted">{{ appt_type(ov.next.appt_type) }}{% if ov.next.b_first %} · with {{ ov.next.b_first }} {{ ov.next.b_last }}{% endif %} · {{ status_badge(ov.next.status) }}</span></div>
+    <a class="btn btn-primary" href="{{ url_for('customer.appointment', appt_id=ov.next.id) }}">View details</a>
+  </div>
+</section>
+{% endif %}
+
+{% if ov.tips %}
+<section class="panel">
+  <div class="panel-head"><h2>Next steps for you</h2></div>
+  {{ insight_list(ov.tips) }}
+</section>
+{% endif %}
 
 <div class="grid-main">
   <div>
@@ -46,7 +80,7 @@
           <li class="{{ 'done' if key in have }}"><span class="tick">{{ '✓' if key in have else '' }}</span>{{ label }}{% if key == 'other' %} <small class="muted">(optional)</small>{% endif %}</li>
         {% endfor %}
       </ul>
-      <p class="small muted">{{ doc_count }} file{{ '' if doc_count == 1 else 's' }} uploaded</p>
+      <p class="small muted">{{ ov.docs_done }} of {{ ov.docs_total }} required types · {{ doc_count }} file{{ '' if doc_count == 1 else 's' }} uploaded</p>
     </section>
 
     <section class="panel">

@@ -21,17 +21,17 @@
     <button class="btn btn-light" type="submit">Filter</button>
   </form>
   {% if rows %}
-    <div class="table-wrap"><table class="table">
+    <div class="table-wrap"><table class="table" data-table>
       <thead><tr><th>Date &amp; time</th><th>Customer</th><th>Type</th><th>Topic</th><th>Broker</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for a in rows %}
           <tr>
-            <td><strong>{{ a.start_at|short_date }}</strong><div class="small muted">{{ a.start_at|time }}</div></td>
+            <td data-sort="{{ a.start_at }}"><strong>{{ a.start_at|short_date }}</strong><div class="small muted">{{ a.start_at|time }}</div></td>
             <td>{{ a.c_first }} {{ a.c_last }}<div class="small muted">{{ a.c_phone or a.c_email }}</div></td>
             <td>{{ appt_type(a.appt_type) }}</td>
             <td class="small">{{ a.topic or '—' }}</td>
             <td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td>
-            <td>{{ status_badge(a.status) }}</td>
+            <td data-sort="{{ a.status }}">{{ status_badge(a.status) }}</td>
             <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.appointment', appt_id=a.id) }}">{{ 'Review' if a.status == 'pending' else 'Open' }}</a></td>
           </tr>
         {% endfor %}

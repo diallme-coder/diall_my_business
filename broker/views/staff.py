@@ -4,6 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
+import json
+
+from .. import analytics
 from .. import appointments as svc
 from .. import calendar_sync
 from ..core import (APPT_STATUSES, DOC_CATEGORIES, ENROLLMENT_STATUSES, SOA_PRODUCTS, agency_tz, audit,
@@ -57,6 +60,37 @@ APPT_SELECT = ("SELECT a.*, c.first_name AS c_first, c.last_name AS c_last, c.em
                " JOIN users c ON c.id=a.customer_id LEFT JOIN users b ON b.id=a.broker_id")
 
 
+DASHBOARD_WIDGETS = {
+    "kpis": "Key numbers", "insights": "Smart insights", "charts": "Charts",
+    "today": "Today's appointments", "pending": "Pending requests", "upcoming": "Upcoming consultations",
+    "mine": "My next appointments", "activity": "Recent customer activity",
+}
+
+
+def user_prefs(user=None):
+    user = user or g.user
+    try:
+        prefs = json.loads(user["dashboard_prefs"] or "{}")
+    except (ValueError, TypeError, KeyError, IndexError):
+        prefs = {}
+    hidden = [w for w in prefs.get("hidden", []) if w in DASHBOARD_WIDGETS]
+    return {"hidden": hidden, "density": "compact" if prefs.get("density") == "compact" else "comfortable"}
+
+
+@bp.route("/dashboard/layout", methods=["POST"])
+@staff_required
+def dashboard_layout():
+    if request.form.get("reset"):
+        prefs = {}
+    else:
+        shown = set(request.form.getlist("show"))
+        prefs = {"hidden": [w for w in DASHBOARD_WIDGETS if w not in shown],
+                 "density": "compact" if request.form.get("density") == "compact" else "comfortable"}
+    execute("UPDATE users SET dashboard_prefs=? WHERE id=?", (json.dumps(prefs), g.user["id"]))
+    flash("Dashboard layout saved.", "success")
+    return redirect(url_for("staff.dashboard"))
+
+
 @bp.route("/")
 @staff_required
 def dashboard():
@@ -65,7 +99,7 @@ def dashboard():
     if not has_perm("appointments") and not has_perm("customers"):
         # e.g. a website editor: no customer data on the dashboard
         return render_template("staff/dashboard.html", today=[], upcoming=[], pending=[], activity=[], mine=[],
-                               stats=None)
+                               stats=None, data=None, prefs=user_prefs(), widgets=DASHBOARD_WIDGETS)
     scope, sargs = scope_sql()
     today = query(APPT_SELECT + " WHERE a.status IN ('confirmed','completed') AND a.start_at >= ? AND a.start_at < ?"
                   + scope + " ORDER BY a.start_at", (day_start, day_end, *sargs))
@@ -89,8 +123,11 @@ def dashboard():
         today, upcoming, pending, mine = [], [], [], []
     if not has_perm("customers"):
         activity = []
+    data = analytics.build(scope, sargs, see_appointments=has_perm("appointments"),
+                           see_customers=has_perm("customers"), is_admin=g.user["role"] == "admin")
     return render_template("staff/dashboard.html", today=today, upcoming=upcoming, pending=pending,
-                           activity=activity, stats=stats, mine=mine, warnings=warnings)
+                           activity=activity, stats=stats, mine=mine, warnings=warnings, data=data,
+                           prefs=user_prefs(), widgets=DASHBOARD_WIDGETS)
 
 
 # ---------------------------------------------------------------------------

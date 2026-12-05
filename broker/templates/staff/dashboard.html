@@ -1,27 +1,87 @@
 {% extends "portal_layout.html" %}
-{% from "partials/macros.html" import status_badge, appt_type, empty, date_tile %}
+{% from "partials/macros.html" import status_badge, appt_type, empty, date_tile, csrf %}
+{% from "partials/charts.html" import kpi_card, insight_list, bar_chart, donut, hbars %}
 {% block title %}Broker dashboard · {{ site.agency_name }}{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
 {% block content %}
 <div class="welcome">
-  <div><h1>Good to see you, {{ current_user.first_name }}</h1><p class="muted">Here's what's happening at {{ site.agency_name }} today.</p></div>
-  {% if has_perm('appointments') %}<a class="btn btn-primary" href="{{ url_for('staff.appointments', status='pending', scope='all') }}">Review requests ({{ stats.pending }})</a>{% endif %}
+  <div><h1>Good to see you, {{ current_user.first_name }}</h1>
+    <p class="muted">Here's what's happening at {{ site.agency_name }} today.
+      <span class="live-pill" data-live-status hidden><span class="live-dot"></span>Live</span></p></div>
+  <div class="welcome-actions">
+    <details class="customize">
+      <summary class="btn btn-light">Customize</summary>
+      <form method="post" action="{{ url_for('staff.dashboard_layout') }}" class="customize-panel">
+        {{ csrf() }}
+        <strong>Show on my dashboard</strong>
+        {% for key, label in widgets.items() %}
+          <label class="check"><input type="checkbox" name="show" value="{{ key }}" {% if key not in prefs.hidden %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+        <strong>Table rows</strong>
+        <label class="check"><input type="radio" name="density" value="comfortable" {% if prefs.density != 'compact' %}checked{% endif %}> Comfortable</label>
+        <label class="check"><input type="radio" name="density" value="compact" {% if prefs.density == 'compact' %}checked{% endif %}> Compact</label>
+        <div class="actions"><button class="btn btn-primary btn-sm" type="submit">Save</button>
+          <button class="btn btn-light btn-sm" type="submit" name="reset" value="1">Reset</button></div>
+      </form>
+    </details>
+    {% if has_perm('appointments') and stats %}<a class="btn btn-primary" href="{{ url_for('staff.appointments', status='pending', scope='all') }}"><span>Review requests (<span data-live="pending">{{ stats.pending }}</span>)</span></a>{% endif %}
+  </div>
 </div>
 
 {% for w in warnings or [] %}<div class="banner banner-warning">⚠ {{ w }}</div>{% endfor %}
 {% if not stats %}
 <div class="panel"><p>Use the menu to manage the website{% if has_perm('audit') %} and review the audit log{% endif %}. Customer and appointment information is only shown to staff with those permissions.</p></div>
 {% else %}
-<div class="stats">
-  <div class="stat"><span>Today's appointments</span><strong>{{ stats.today }}</strong></div>
-  <div class="stat stat-warn"><span>Pending requests</span><strong>{{ stats.pending }}</strong></div>
-  <div class="stat"><span>Confirmed next 7 days</span><strong>{{ stats.week }}</strong></div>
-  <div class="stat"><span>Customers</span><strong>{{ stats.customers }}</strong></div>
-  <div class="stat"><span>Documents this week</span><strong>{{ stats.new_docs }}</strong></div>
+
+{% if 'kpis' not in prefs.hidden and data.kpis %}
+<div class="kpis">{% for k in data.kpis %}{{ kpi_card(k) }}{% endfor %}</div>
+{% endif %}
+
+{% if 'insights' not in prefs.hidden and data.insights %}
+<section class="panel">
+  <div class="panel-head"><h2>Smart insights</h2><span class="small muted">Automatic checks of your appointments, customers and system</span></div>
+  {{ insight_list(data.insights) }}
+</section>
+{% endif %}
+
+{% if 'charts' not in prefs.hidden and data.charts %}
+<div class="chart-grid">
+  {% if data.charts.weekly %}
+  <section class="panel chart-panel chart-wide">
+    <div class="panel-head"><h2>Appointment requests</h2><span class="small muted">per week, last 8 weeks</span></div>
+    {{ bar_chart(data.charts.weekly, 'Appointment requests per week') }}
+  </section>
+  <section class="panel chart-panel">
+    <div class="panel-head"><h2>Request status</h2><span class="small muted">last 30 days</span></div>
+    {% set st = data.charts.status %}
+    {{ donut([{'label': 'Pending', 'value': st.pending, 'tone': 'warning'},
+              {'label': 'Confirmed', 'value': st.confirmed, 'tone': 'success'},
+              {'label': 'Completed', 'value': st.completed, 'tone': 'info'},
+              {'label': 'Cancelled / rejected', 'value': st.cancelled, 'tone': 'danger'}], 'Request status', 'requests') }}
+  </section>
+  <section class="panel chart-panel">
+    <div class="panel-head"><h2>Meeting type</h2><span class="small muted">last 30 days</span></div>
+    {% set ty = data.charts.types %}
+    {{ hbars([{'label': 'In person', 'value': ty.in_person, 'tone': 'primary'},
+              {'label': 'Phone', 'value': ty.phone, 'tone': 'primary'},
+              {'label': 'Video', 'value': ty.video, 'tone': 'primary'}], 'Meeting type') }}
+  </section>
+  {% endif %}
+  {% if data.charts.enrollment %}
+  <section class="panel chart-panel">
+    <div class="panel-head"><h2>Enrollment</h2><a href="{{ url_for('staff.customers') }}">Customers</a></div>
+    {% set en = data.charts.enrollment %}
+    {{ hbars([{'label': 'Not enrolled', 'value': en.not_enrolled, 'tone': 'muted'},
+              {'label': 'Processing', 'value': en.processing, 'tone': 'warning'},
+              {'label': 'Enrolled', 'value': en.enrolled, 'tone': 'success'}], 'Enrollment stages') }}
+  </section>
+  {% endif %}
 </div>
+{% endif %}
 
 <div class="grid-main">
   <div>
+    {% if 'today' not in prefs.hidden %}
     <section class="panel">
       <div class="panel-head"><h2>Today's appointments</h2><a href="{{ url_for('staff.appointments') }}">All appointments</a></div>
       {% if today %}
@@ -35,9 +95,11 @@
         </ul>
       {% else %}{{ empty("No appointments scheduled for today.") }}{% endif %}
     </section>
+    {% endif %}
 
+    {% if 'pending' not in prefs.hidden %}
     <section class="panel">
-      <div class="panel-head"><h2>Pending appointment requests</h2>{% if stats.pending %}<span class="badge badge-pending">{{ stats.pending }} waiting</span>{% endif %}</div>
+      <div class="panel-head"><h2>Pending appointment requests</h2>{% if stats.pending %}<span class="badge badge-pending"><span data-live="pending">{{ stats.pending }}</span> waiting</span>{% endif %}</div>
       {% if pending %}
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Customer</th><th>Requested time</th><th>Type</th><th>Received</th><th></th></tr></thead>
@@ -48,7 +110,9 @@
         </table></div>
       {% else %}<p class="muted">No requests waiting. 🎉</p>{% endif %}
     </section>
+    {% endif %}
 
+    {% if 'upcoming' not in prefs.hidden %}
     <section class="panel">
       <div class="panel-head"><h2>Upcoming consultations (next 7 days)</h2></div>
       {% if upcoming %}
@@ -61,15 +125,19 @@
         </ul>
       {% else %}<p class="muted">Nothing confirmed for the next 7 days yet.</p>{% endif %}
     </section>
+    {% endif %}
   </div>
 
   <aside>
+    {% if 'mine' not in prefs.hidden %}
     <section class="panel">
       <div class="panel-head"><h2>My next appointments</h2></div>
       {% if mine %}
         <ul class="mini-list">{% for a in mine %}<li><a href="{{ url_for('staff.appointment', appt_id=a.id) }}"><strong>{{ a.c_first }} {{ a.c_last }}</strong><span>{{ a.start_at|datetime }}</span></a></li>{% endfor %}</ul>
       {% else %}<p class="muted small">No confirmed appointments assigned to you.</p>{% endif %}
     </section>
+    {% endif %}
+    {% if 'activity' not in prefs.hidden %}
     <section class="panel">
       <div class="panel-head"><h2>Recent customer activity</h2></div>
       {% if activity %}
@@ -81,6 +149,7 @@
         </ul>
       {% else %}<p class="muted small">No customer activity yet.</p>{% endif %}
     </section>
+    {% endif %}
   </aside>
 </div>
 {% endif %}

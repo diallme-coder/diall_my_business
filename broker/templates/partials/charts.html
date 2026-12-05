@@ -1,0 +1,104 @@
+{# Small SVG charts drawn on the server. Colours come from CSS variables, so they follow the
+   dashboard colour scheme and dark mode. Each chart has a text summary for screen readers. #}
+
+{% macro sparkline(values, label='') -%}
+  {%- if values and values|length > 1 -%}
+    {%- set w, h = 120, 34 -%}
+    {%- set hi = [values|max, 1]|max -%}
+    {%- set step = w / (values|length - 1) -%}
+    {%- set ns = namespace(pts=[]) -%}
+    {%- for v in values -%}{%- set ns.pts = ns.pts + ['%.1f,%.1f'|format(loop.index0 * step, h - 3 - (v / hi) * (h - 6))] -%}{%- endfor -%}
+    <svg class="spark" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" role="img" aria-label="{{ label }}: last {{ values|length }} days, {{ values|join(', ') }}">
+      <polygon class="spark-area" points="0,{{ h }} {{ ns.pts|join(' ') }} {{ w }},{{ h }}"/>
+      <polyline class="spark-line" points="{{ ns.pts|join(' ') }}"/>
+    </svg>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro bar_chart(items, label) -%}
+  {%- set w, h, top, bottom = 560, 190, 18, 26 -%}
+  {%- set hi = [items|map(attribute='value')|max, 1]|max -%}
+  {%- set slot = w / items|length -%}
+  {%- set bw = slot * 0.56 -%}
+  <svg class="chart" viewBox="0 0 {{ w }} {{ h }}" role="img"
+       aria-label="{{ label }}: {% for i in items %}{{ i.label }} {{ i.value }}{{ ', ' if not loop.last }}{% endfor %}">
+    {% for f in [0.25, 0.5, 0.75, 1] %}
+      <line class="ch-grid" x1="0" x2="{{ w }}" y1="{{ '%.1f'|format(top + (h - top - bottom) * (1 - f)) }}" y2="{{ '%.1f'|format(top + (h - top - bottom) * (1 - f)) }}"/>
+    {% endfor %}
+    <line class="ch-axis" x1="0" x2="{{ w }}" y1="{{ h - bottom }}" y2="{{ h - bottom }}"/>
+    {% for i in items %}
+      {%- set bh = (i.value / hi) * (h - top - bottom) -%}
+      {%- set x = slot * loop.index0 + (slot - bw) / 2 -%}
+      <rect class="ch-bar{{ ' ch-bar-now' if loop.last }}" x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(h - bottom - bh) }}" width="{{ '%.1f'|format(bw) }}" height="{{ '%.1f'|format([bh, 0]|max) }}" rx="4"><title>{{ i.label }}: {{ i.value }}</title></rect>
+      <text class="ch-val" x="{{ '%.1f'|format(x + bw / 2) }}" y="{{ '%.1f'|format(h - bottom - bh - 5) }}">{{ i.value }}</text>
+      <text class="ch-lbl" x="{{ '%.1f'|format(x + bw / 2) }}" y="{{ h - 8 }}">{{ i.label }}</text>
+    {% endfor %}
+  </svg>
+{%- endmacro %}
+
+{# segments: list of {label, value, tone} where tone is success/warning/danger/info/primary/muted #}
+{% macro donut(segments, label, center_label='total') -%}
+  {%- set total = segments|sum(attribute='value') -%}
+  <div class="donut-wrap">
+    <svg class="donut" viewBox="0 0 42 42" role="img"
+         aria-label="{{ label }}: {% for s in segments %}{{ s.label }} {{ s.value }}{{ ', ' if not loop.last }}{% endfor %}">
+      <circle class="donut-track" cx="21" cy="21" r="15.915" />
+      {%- set ns = namespace(offset=25) -%}
+      {%- if total -%}
+        {%- for s in segments if s.value -%}
+          {%- set pct = s.value * 100 / total -%}
+          <circle class="donut-seg tone-{{ s.tone }}" cx="21" cy="21" r="15.915"
+                  stroke-dasharray="{{ '%.2f'|format(pct) }} {{ '%.2f'|format(100 - pct) }}" stroke-dashoffset="{{ '%.2f'|format(ns.offset) }}"><title>{{ s.label }}: {{ s.value }}</title></circle>
+          {%- set ns.offset = ns.offset - pct -%}
+        {%- endfor -%}
+      {%- endif -%}
+      <text class="donut-num" x="21" y="21">{{ total }}</text>
+      <text class="donut-cap" x="21" y="26.5">{{ center_label }}</text>
+    </svg>
+    <ul class="legend">
+      {% for s in segments %}
+        <li><span class="swatch tone-{{ s.tone }}"></span>{{ s.label }}<strong>{{ s.value }}</strong>
+          <small class="muted">{{ (s.value * 100 / total)|round|int if total else 0 }}%</small></li>
+      {% endfor %}
+    </ul>
+  </div>
+{%- endmacro %}
+
+{# items: list of {label, value, tone} — horizontal bars, e.g. a funnel #}
+{% macro hbars(items, label) -%}
+  {%- set hi = [items|map(attribute='value')|max, 1]|max -%}
+  <ul class="hbars" aria-label="{{ label }}">
+    {% for i in items %}
+      <li><span class="hb-label">{{ i.label }}</span>
+        <span class="hb-track"><span class="hb-fill tone-{{ i.tone }}" style="width: {{ '%.1f'|format(i.value * 100 / hi) }}%"></span></span>
+        <strong class="hb-val">{{ i.value }}</strong></li>
+    {% endfor %}
+  </ul>
+{%- endmacro %}
+
+{% macro kpi_card(k) -%}
+  {%- set tag = 'a' if k.link else 'div' -%}
+  <{{ tag }} class="kpi{{ ' kpi-' ~ k.tone if k.tone }}"{% if k.link %} href="{{ k.link }}"{% endif %} data-kpi="{{ k.key }}">
+    <span class="kpi-label">{{ k.label }}</span>
+    <span class="kpi-row">
+      <strong class="kpi-value" data-live="{{ k.key }}">{{ k.value }}</strong>
+      {% if k.delta is not none %}
+        <span class="kpi-delta trend-{{ k.trend or 'flat' }}">{% if k.delta > 0 %}▲{% elif k.delta < 0 %}▼{% else %}■{% endif %} {{ k.delta|abs }}%</span>
+      {% endif %}
+    </span>
+    {{ sparkline(k.spark, k.label) }}
+    {% if k.hint %}<span class="kpi-hint">{{ k.hint }}</span>{% endif %}
+  </{{ tag }}>
+{%- endmacro %}
+
+{% macro insight_list(items) -%}
+  <ul class="insights">
+    {% for i in items %}
+      <li class="insight insight-{{ i.level }}">
+        <span class="insight-ico" aria-hidden="true">{{ {'danger': '!', 'warning': '!', 'info': 'i', 'success': '✓'}[i.level] }}</span>
+        <div><strong>{{ i.title }}</strong><span>{{ i.text }}</span></div>
+        {% if i.link %}<a class="btn btn-light btn-sm" href="{{ i.link }}">{{ i.action or 'Open' }}</a>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{%- endmacro %}

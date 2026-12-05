@@ -8,6 +8,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
                    send_file, url_for)
 from werkzeug.utils import secure_filename
 
+from .. import analytics
 from .. import appointments as svc
 from ..core import DOC_CATEGORIES, agency_tz, audit, get_page, notify_staff, full_name, to_db
 from ..db import execute, query, utcnow_str
@@ -53,8 +54,9 @@ def dashboard():
     docs = query("SELECT * FROM documents WHERE customer_id=? AND removed_at IS NULL ORDER BY id DESC", (uid,))
     have = {d["category"] for d in docs}
     notes = query("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 6", (uid,))
+    overview = analytics.customer_overview(g.user, upcoming, have)
     return render_template("customer/dashboard.html", upcoming=upcoming, history=history, docs=docs[:5],
-                           doc_count=len(docs), have=have, notes=notes)
+                           doc_count=len(docs), have=have, notes=notes, ov=overview)
 
 
 # ---------------------------------------------------------------------------

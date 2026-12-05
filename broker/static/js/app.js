@@ -190,6 +190,135 @@
     });
   }
 
+  // Collapsible sidebar (desktop). Remembered on this device; mode.js applies it before paint.
+  var collapseBtn = $("[data-side-collapse]");
+  if (collapseBtn) {
+    var syncSide = function () {
+      var c = document.documentElement.getAttribute("data-side") === "collapsed";
+      collapseBtn.setAttribute("aria-pressed", c ? "true" : "false");
+      collapseBtn.setAttribute("aria-label", c ? "Expand menu" : "Collapse menu");
+      collapseBtn.title = c ? "Expand menu" : "Collapse menu";
+    };
+    syncSide();
+    collapseBtn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-side") === "collapsed" ? "open" : "collapsed";
+      document.documentElement.setAttribute("data-side", next);
+      try { localStorage.setItem("portal-side", next); } catch (e) { /* not saved */ }
+      syncSide();
+    });
+  }
+
+  // Live counts: poll a small JSON endpoint while the page is visible; no full page reloads.
+  var live = $("[data-live-config]");
+  if (live && window.fetch) {
+    var last = {}, timer = null, failures = 0;
+    var setText = function (key, value) {
+      $$('[data-live="' + key + '"]').forEach(function (el) {
+        el.textContent = value;
+        if (key === "unread") el.hidden = !value;
+      });
+    };
+    var toast = function (text, href) {
+      var old = $(".toast"); if (old) old.remove();
+      var t = document.createElement("div");
+      t.className = "toast"; t.setAttribute("role", "status");
+      var span = document.createElement("span"); span.textContent = text; t.appendChild(span);
+      if (href) { var a = document.createElement("a"); a.href = href; a.textContent = "Review"; t.appendChild(a); }
+      document.body.appendChild(t);
+      setTimeout(function () { t.remove(); }, 8000);
+    };
+    var poll = function () {
+      if (document.hidden) return;
+      fetch(live.getAttribute("data-url"), { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          failures = 0;
+          Object.keys(d).forEach(function (k) { setText(k, d[k]); });
+          if (last.pending !== undefined && d.pending > last.pending) {
+            var n = d.pending - last.pending;
+            toast(n + " new appointment request" + (n > 1 ? "s" : ""), live.getAttribute("data-pending-url"));
+          }
+          last = d;
+          var pill = $("[data-live-status]"); if (pill) pill.hidden = false;
+        })
+        .catch(function () {
+          failures += 1;
+          var pill = $("[data-live-status]"); if (pill) pill.hidden = true;
+          if (failures >= 5) clearInterval(timer);   // signed out or offline: stop quietly
+        });
+    };
+    poll();
+    timer = setInterval(poll, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+  }
+
+  // Data tables: click a column heading to sort; long tables are split into pages of 25.
+  $$("table[data-table]").forEach(function (table) {
+    var tbody = table.tBodies[0];
+    if (!tbody) return;
+    var rows = Array.prototype.slice.call(tbody.rows);
+    if (rows.length < 2) return;
+    var pageSize = parseInt(table.getAttribute("data-page-size") || "25", 10);
+    var page = 0, pager = null;
+    var cellValue = function (row, i) {
+      var c = row.cells[i]; if (!c) return "";
+      return c.getAttribute("data-sort") !== null ? c.getAttribute("data-sort") : c.textContent.trim().toLowerCase();
+    };
+    var render = function () {
+      var pages = Math.ceil(rows.length / pageSize);
+      if (page >= pages) page = pages - 1;
+      rows.forEach(function (r, i) {
+        tbody.appendChild(r);
+        r.hidden = pages > 1 && (i < page * pageSize || i >= (page + 1) * pageSize);
+      });
+      if (pages <= 1) { if (pager) pager.hidden = true; return; }
+      if (!pager) {
+        pager = document.createElement("nav");
+        pager.className = "pager"; pager.setAttribute("aria-label", "Table pages");
+        (table.closest(".table-wrap") || table).insertAdjacentElement("afterend", pager);
+      }
+      pager.hidden = false;
+      pager.innerHTML = "";
+      var info = document.createElement("span");
+      info.textContent = "Showing " + (page * pageSize + 1) + "–" + Math.min((page + 1) * pageSize, rows.length) + " of " + rows.length;
+      var btns = document.createElement("span"); btns.className = "pager-btns";
+      var mk = function (label, target, current, disabled) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "btn btn-light btn-sm"; b.textContent = label;
+        if (current) b.setAttribute("aria-current", "true");
+        b.disabled = !!disabled;
+        b.addEventListener("click", function () { page = target; render(); table.scrollIntoView({ block: "nearest" }); });
+        btns.appendChild(b);
+      };
+      mk("‹ Prev", page - 1, false, page === 0);
+      for (var p = 0; p < pages; p++) {
+        if (pages > 7 && Math.abs(p - page) > 2 && p !== 0 && p !== pages - 1) continue;
+        mk(String(p + 1), p, p === page);
+      }
+      mk("Next ›", page + 1, false, page === pages - 1);
+      pager.appendChild(info); pager.appendChild(btns);
+    };
+    $$("thead th", table).forEach(function (th, i) {
+      if (th.hasAttribute("data-nosort") || !th.textContent.trim()) return;
+      th.setAttribute("data-sort-col", ""); th.tabIndex = 0;
+      th.setAttribute("aria-sort", "none");
+      var sort = function () {
+        var dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+        $$("thead th", table).forEach(function (o) { if (o.hasAttribute("data-sort-col")) o.setAttribute("aria-sort", "none"); });
+        th.setAttribute("aria-sort", dir);
+        rows.sort(function (a, b) {
+          var x = cellValue(a, i), y = cellValue(b, i);
+          var cmp = x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+          return dir === "ascending" ? cmp : -cmp;
+        });
+        page = 0; render();
+      };
+      th.addEventListener("click", sort);
+      th.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sort(); } });
+    });
+    render();
+  });
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {
