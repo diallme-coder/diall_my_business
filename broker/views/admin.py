@@ -388,9 +388,11 @@ def branding():
             values["logo"] = url
         if f.get("logo__remove"):
             values["logo"] = ""
+        values["agency_name"] = " ".join(values["agency_name"].split())[:120]
         if not values["agency_name"]:
-            flash("Agency name is required.", "error")
+            flash("Company name is required.", "error")
             return redirect(url_for("admin.branding"))
+        old_name = get_settings().get("agency_name", "")
         scheme = f.get("portal_scheme", "")
         values["portal_scheme"] = scheme if (scheme in PORTAL_SCHEMES or scheme == "brand") else get_settings().get(
             "portal_scheme", "adminlte")
@@ -400,6 +402,8 @@ def branding():
         if before_scheme != values["portal_scheme"]:
             label = PORTAL_SCHEMES.get(values["portal_scheme"], {}).get("name", "Match website colours")
             audit("dashboard_scheme_changed", "cms", f"Dashboard colour scheme changed to {label}")
+        if old_name != values["agency_name"]:
+            audit("company_name_changed", "cms", f"Company name changed from \"{old_name}\" to \"{values['agency_name']}\"")
         audit("branding_updated", "cms", "Updated logo, colors, text or contact information")
         if before != values["theme"]:
             audit("theme_changed", "cms", f"Theme changed to {THEMES[values['theme']]['name']}")

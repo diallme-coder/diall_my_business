@@ -446,7 +446,7 @@ def compliance_warnings(settings=None):
                         "Medicare disclaimer). Medicare rules require these numbers in your website disclaimer.")
     if "0000000" in (s.get("license_text") or "") or not (s.get("license_text") or "").strip():
         warnings.append("Replace the sample license line with your real agency license and NPN numbers "
-                        "(Logo, colors & themes → License / NPN line).")
+                        "(Company & branding → License / NPN line).")
     return warnings
 
 

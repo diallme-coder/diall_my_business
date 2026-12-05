@@ -1,9 +1,26 @@
 {% extends "portal_layout.html" %}
 {% block title %}Branding · {{ site.agency_name }}{% endblock %}
-{% block page_title %}Logo, colors &amp; themes{% endblock %}
+{% block page_title %}Company &amp; branding{% endblock %}
 {% block content %}
 <form method="post" enctype="multipart/form-data" class="form">
   {{ csrf() }}
+  <section class="panel">
+    <h2 id="company">Company name &amp; logo</h2>
+    <p class="muted">The company name appears on the website, the customer and staff portal, browser tabs, every email and the Medicare disclaimer. Changes show everywhere as soon as you save.</p>
+    <div class="grid-2">
+      <div class="image-field">
+        <span class="label-text">Logo</span>
+        {% if site.logo %}<div class="logo-preview"><img src="{{ site.logo }}" alt="Current logo"></div><label class="check"><input type="checkbox" name="logo__remove" value="1"> Remove logo (show company name instead)</label>{% endif %}
+        <input type="file" name="logo" accept="image/*">
+        <small class="hint">PNG or SVG with a transparent background works best (about 300×80 px).</small>
+      </div>
+      <div>
+        <label>Company name<input name="agency_name" value="{{ site.agency_name }}" required maxlength="120" autocomplete="organization"></label>
+        <label>Tagline<input name="tagline" value="{{ site.tagline }}"></label>
+      </div>
+    </div>
+  </section>
+
   <section class="panel">
     <h2>Dashboard colour scheme</h2>
     <p class="muted">The look of the staff, admin and customer portal. Everyone can also switch light/dark mode with the
@@ -57,22 +74,6 @@
       <div class="color-field">
         <label class="check"><input type="checkbox" name="accent_color_custom" value="1" {% if site.accent_color %}checked{% endif %}> Custom accent (button) color</label>
         <input type="color" name="accent_color" value="{{ site.accent_color or theme.accent }}">
-      </div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <h2>Logo &amp; name</h2>
-    <div class="grid-2">
-      <div class="image-field">
-        <span class="label-text">Logo</span>
-        {% if site.logo %}<div class="logo-preview"><img src="{{ site.logo }}" alt="Current logo"></div><label class="check"><input type="checkbox" name="logo__remove" value="1"> Remove logo (show agency name instead)</label>{% endif %}
-        <input type="file" name="logo" accept="image/*">
-        <small class="hint">PNG or SVG with a transparent background works best (about 300×80 px).</small>
-      </div>
-      <div>
-        <label>Agency name<input name="agency_name" value="{{ site.agency_name }}" required></label>
-        <label>Tagline<input name="tagline" value="{{ site.tagline }}"></label>
       </div>
     </div>
   </section>

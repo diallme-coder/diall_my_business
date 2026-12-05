@@ -114,3 +114,32 @@ def test_tables_are_sortable(client, app):
         assert b"data-table" in client.get(url).data, url
     page = client.get("/staff/").data.decode()
     assert "data-side-collapse" in page
+
+
+def test_company_name_can_be_changed_everywhere(client, app):
+    login(client, "admin@test.io", "Admin12345!")
+    page = client.get("/admin/branding").data.decode()
+    assert 'id="company"' in page and 'name="agency_name"' in page and "Company &amp; branding" in page
+    assert page.index('id="company"') < page.index("Dashboard colour scheme")        # first thing on the page
+    post(client, "/admin/branding", {"agency_name": "  Diall   Health  Partners ", "theme": "corporate_blue"})
+    with app.app_context():
+        from broker.core import get_settings
+        assert get_settings()["agency_name"] == "Diall Health Partners"
+    row = db(app, "SELECT details FROM audit_log WHERE action='company_name_changed'", one=True)
+    assert "Diall Health Partners" in row["details"]
+    for url in ["/", "/about", "/contact", "/book", "/staff/"]:
+        assert b"Diall Health Partners" in client.get(url).data, url
+    # Emails use the new name
+    logout(client)
+    assert b"Diall Health Partners" in client.get("/login").data
+    register_customer(client, app, email="new@test.io")
+    mail = db(app, "SELECT subject, body_html FROM email_log WHERE to_email='new@test.io' ORDER BY id DESC", one=True)
+    assert "Diall Health Partners" in mail["subject"] + mail["body_html"]
+    assert b"Diall Health Partners" in client.get("/portal/").data
+    # An empty name is refused
+    logout(client)
+    login(client, "admin@test.io", "Admin12345!")
+    post(client, "/admin/branding", {"agency_name": "   ", "theme": "corporate_blue"})
+    with app.app_context():
+        from broker.core import get_settings
+        assert get_settings()["agency_name"] == "Diall Health Partners"

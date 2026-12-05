@@ -75,7 +75,7 @@ The upload categories are Government ID, health insurance, immigration, income v
 Every sign-in (including failed ones), appointment change, user or permission change, document upload or view, email and website edit is recorded. Each entry has the **username, date, time, IP address and action performed**. You can filter by category, user, action, IP and date range, and export to CSV.
 
 ### Website CMS & themes
-Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Logo, colors & themes** you can upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
+Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Company & branding** you can change the company name (shown on the website, portal, emails and disclaimers), upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
 
 ### Dashboards (admin, staff and customer)
 - **Key numbers at a glance:** today's appointments, pending requests (with how long the oldest has waited), confirmed next 7 days, new requests and finished consultations with a trend vs the previous 7 days and a 14-day sparkline, customers, enrolled (and % of customers), documents received.
@@ -88,7 +88,7 @@ Under **Admin → Website pages** you can edit the Homepage, About Us, Services,
 - Brokers without the "all appointments" permission only see numbers for their own and unassigned appointments.
 
 ### Dashboard colour schemes & dark mode
-The staff, admin and customer portal has its own look, separate from the public website. Under **Logo, colors & themes → Dashboard colour scheme** an admin picks one of 7 admin-dashboard palettes (AdminLTE (default), CoreUI, Tabler, Adminator, Ant Design Pro, Gentelella, Haze), or *Match website colours*. Every user can switch **light / dark mode** with the moon/sun button in the top bar; the choice is remembered on that device, and the device's own dark-mode setting is used until they choose.
+The staff, admin and customer portal has its own look, separate from the public website. Under **Company & branding → Dashboard colour scheme** an admin picks one of 7 admin-dashboard palettes (AdminLTE (default), CoreUI, Tabler, Adminator, Ant Design Pro, Gentelella, Haze), or *Match website colours*. Every user can switch **light / dark mode** with the moon/sun button in the top bar; the choice is remembered on that device, and the device's own dark-mode setting is used until they choose.
 
 - Status colours keep their meaning in every scheme: green = confirmed/enrolled, amber = pending/processing, red = cancelled/rejected, blue = completed. Each badge also has a text label.
 - Contrast is checked in code (`portal_palette` in `broker/core.py`): body text, secondary text, sidebar links and primary buttons meet WCAG AA (4.5:1) in every scheme and mode. Primary colours that are too light for white button text are darkened for buttons automatically.
