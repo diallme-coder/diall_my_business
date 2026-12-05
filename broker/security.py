@@ -239,17 +239,33 @@ def consume_token(token, purpose):
 # Brute-force protection based on the audit log
 # ---------------------------------------------------------------------------
 def login_locked(email, ip):
+    """Lock by email *from this connection*, so a stranger can't lock the real owner out.
+    A connection trying many accounts, or a flood against one account from many places, is also stopped."""
     cfg = current_app.config
     since = (datetime.now(timezone.utc) - timedelta(minutes=cfg["LOGIN_LOCK_MINUTES"])).strftime(DB_FMT)
-    by_email = scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE action = 'login_failed' AND username = ? AND created_at > ?",
-        (email.lower(), since),
-    )
-    by_ip = scalar(
-        "SELECT COUNT(*) FROM audit_log WHERE action = 'login_failed' AND ip_address = ? AND created_at > ?",
-        (ip, since),
-    )
-    return by_email >= cfg["LOGIN_MAX_ATTEMPTS"] or by_ip >= cfg["LOGIN_MAX_ATTEMPTS"] * 4
+    q = "SELECT COUNT(*) FROM audit_log WHERE action = 'login_failed' AND created_at > ?"
+    by_pair = scalar(q + " AND username = ? AND ip_address = ?", (since, email.lower(), ip))
+    by_ip = scalar(q + " AND ip_address = ?", (since, ip))
+    by_email = scalar(q + " AND username = ?", (since, email.lower()))
+    limit = cfg["LOGIN_MAX_ATTEMPTS"]
+    return by_pair >= limit or by_ip >= limit * 4 or by_email >= limit * 10
+
+
+def too_many(actions, minutes, limit, ip=None, username=None):
+    """True when the audit log already holds `limit` of these actions recently (per IP and/or email)."""
+    since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime(DB_FMT)
+    marks = ",".join("?" for _ in actions)
+    sql, args = f"SELECT COUNT(*) FROM audit_log WHERE action IN ({marks}) AND created_at > ?", [*actions, since]
+    if ip is not None:
+        sql += " AND ip_address = ?"; args.append(ip)
+    if username is not None:
+        sql += " AND username = ?"; args.append(username.lower())
+    return scalar(sql, args) >= limit
+
+
+def end_pending_tokens(user_id):
+    """Cancel every unused reset/verification link, e.g. after a password change."""
+    execute("UPDATE tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL", (utcnow_str(), user_id))
 
 
 def safe_next(target):

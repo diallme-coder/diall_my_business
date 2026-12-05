@@ -9,13 +9,13 @@
       {% for v, l in [('upcoming','Upcoming'),('past','Past'),('all','All dates')] %}
         <a class="{{ 'on' if scope == v }}" href="{{ url_for('staff.appointments', scope=v, status=status, q=q, mine=request.args.mine) }}">{{ l }}</a>{% endfor %}
     </div>
-    <select name="status" onchange="this.form.submit()">
+    <select name="status" data-autosubmit>
       <option value="">All statuses</option>
       {% for k, v in APPT_STATUSES.items() %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
     <input type="hidden" name="scope" value="{{ scope }}">
     {% if current_user.role == 'admin' or has_perm('all_appointments') %}
-    <label class="check inline"><input type="checkbox" name="mine" value="1" {% if request.args.mine %}checked{% endif %} onchange="this.form.submit()"> Only mine</label>
+    <label class="check inline"><input type="checkbox" name="mine" value="1" {% if request.args.mine %}checked{% endif %} data-autosubmit> Only mine</label>
     {% else %}<span class="small muted">Showing your appointments and unassigned requests</span>{% endif %}
     <input type="search" name="q" value="{{ q }}" placeholder="Search customer name, email, phone">
     <button class="btn btn-light" type="submit">Filter</button>

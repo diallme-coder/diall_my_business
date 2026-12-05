@@ -12,7 +12,7 @@
       <dt>Type</dt><dd>{{ appt_type(appt.appt_type) }}</dd>
       <dt>Topic</dt><dd>{{ appt.topic or '—' }}</dd>
       <dt>Broker</dt><dd>{{ (appt.b_first ~ ' ' ~ appt.b_last) if appt.b_first else 'Will be assigned when confirmed' }}</dd>
-      {% if appt.status == 'confirmed' %}<dt>Where</dt><dd>{% if appt.meeting_link and appt.appt_type == 'video' %}<a href="{{ appt.meeting_link }}" target="_blank" rel="noopener">Join video meeting</a>{% else %}{{ values.location }}{% endif %}</dd>{% endif %}
+      {% if appt.status == 'confirmed' %}<dt>Where</dt><dd>{% if appt.meeting_link|safe_url and appt.appt_type == 'video' %}<a href="{{ appt.meeting_link|safe_url }}" target="_blank" rel="noopener">Join video meeting</a>{% else %}{{ values.location }}{% endif %}</dd>{% endif %}
       <dt>Your comments</dt><dd>{{ appt.customer_comments or '—' }}</dd>
       {% if appt.staff_message %}<dt>Message from us</dt><dd>{{ appt.staff_message }}</dd>{% endif %}
     </dl>

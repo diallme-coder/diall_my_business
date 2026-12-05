@@ -18,7 +18,7 @@
   <form class="filters" method="get">
     <input type="hidden" name="role" value="{{ role }}">
     <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone">
-    <select name="status" onchange="this.form.submit()"><option value="">Any status</option><option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="disabled" {% if status == 'disabled' %}selected{% endif %}>Disabled</option></select>
+    <select name="status" data-autosubmit><option value="">Any status</option><option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="disabled" {% if status == 'disabled' %}selected{% endif %}>Disabled</option></select>
     <button class="btn btn-light" type="submit">Filter</button>
   </form>
   {% if rows %}

@@ -137,6 +137,21 @@ if missing:
 - **Brokers see only their own appointments.** Staff with `appointments` see and act on appointments assigned to them, plus unassigned requests so new bookings still get picked up, and can assign only themselves. Another broker's appointment returns 404, even when the URL is typed directly. Admins, and staff with the new **`all_appointments`** permission ("See & manage all brokers' appointments"), see everything and can reassign. Cancellation alerts go only to the assigned broker, admins and `all_appointments` staff. Tests: `test_brokers_limited_to_own_appointments`, `test_all_appointments_permission_sees_everything`, `test_cancel_notifies_only_assigned_broker`.
 - **Guest private links expire** a set number of days after the appointment (default 30; **Booking & settings**). An expired link shows an "expired" page (HTTP 410) and refuses uploads and cancellations. Emails no longer point to expired links. Test: `test_guest_link_expires_after_appointment`.
 
+## Defensive review, round 2 (2026-12-04)
+A code review plus tests against a local copy running production settings. No attack traffic was sent to the live site.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| R1 | Medium | The staff video-meeting link accepted any URL scheme and was shown to customers as a link, so a script URL could run in the customer's browser. | Only `https://` links are accepted (`appointments.safe_meeting_link`); templates render links through the `safe_url` filter. Test: `test_meeting_link_must_be_https`. |
+| R2 | Medium | No Content-Security-Policy, HSTS or Permissions-Policy headers; inline `onchange` handlers prevented a strict CSP. | CSP (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'self'`, `form-action` limited to this site plus the Google/Microsoft sign-in pages), HSTS over HTTPS, and Permissions-Policy are added in `broker/__init__.py`. Inline handlers were replaced with `data-autosubmit`. Real-browser check: zero CSP violations. Tests: `test_security_headers_present`, `test_no_inline_javascript_in_templates`. |
+| R3 | Medium | Sign-in lockout was per email across all IPs, so anyone could keep the admin locked out. | Lockout is now per email **and** connection (5), per connection (20) and per email from everywhere (50), in `security.login_locked`. Test: `test_stranger_cannot_lock_out_the_owner`. |
+| R4 | Medium | No rate limits on forgot-password, sign-up or resend-verification (inbox flooding, exhausting the Gmail sending quota). | Forgot-password: 5/hour per IP and 3/hour per email, with the same answer either way. Sign-up: 5/hour per IP. Resend verification: 3/hour per account (`security.too_many`). Tests: `test_forgot_password_is_rate_limited`, `test_resend_verification_is_rate_limited`. |
+| R5 | Low | Changing a password left earlier reset links working. | `security.end_pending_tokens` runs after every password change, reset and admin temporary password. Test: `test_password_change_cancels_old_reset_links`. |
+
+Reviewed and accepted: registration and guest booking reveal whether an email already has an account (a usability trade-off; rate limits slow guessing). Opening a notification marks it read with a GET request (harmless). Admin-uploaded SVG images are served with a sandbox CSP.
+
+**Recommended next steps (not code):** turn on two-step sign-in for your Render, GitHub and Gmail accounts; add two-step sign-in for staff in this app; keep Render's automatic disk snapshots and test a restore; consider an independent penetration test by a licensed firm before handling large volumes of customer data.
+
 ## By design (reviewed, not changed)
 - Staff with `documents` can open any customer's documents. Every view is written to the audit log.
 - Staff with `customers` can view any customer's profile, which is needed to answer calls.
@@ -145,6 +160,6 @@ if missing:
 
 ## Re-running the checks
 ```bash
-python -m pytest -q        # 42 tests; tests/test_security.py covers everything above
+python -m pytest -q        # 59 tests; tests/test_security.py covers everything above
 ```
 `test_staff_and_admin_areas_reject_visitors_and_customers` and `test_staff_permissions_enforced_per_route` request **every** `/staff/` and `/admin/` route automatically, so new routes are covered without writing new tests.

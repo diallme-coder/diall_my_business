@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 52 end-to-end, security and compliance tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 59 end-to-end, security and compliance tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 

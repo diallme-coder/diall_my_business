@@ -161,7 +161,16 @@ def broker_conflict(broker_id, start_value, end_value, exclude_id):
         (broker_id, exclude_id, end_value, start_value), one=True)
 
 
+def safe_meeting_link(url):
+    """Only real web addresses (https) are stored and shown as links."""
+    url = (url or "").strip()
+    if url and not (url.lower().startswith("https://") and len(url) <= 500 and " " not in url):
+        raise BookingError("The video meeting link must be a web address starting with https://")
+    return url
+
+
 def approve(appt_id, broker_id, location="", meeting_link="", message=""):
+    meeting_link = safe_meeting_link(meeting_link)
     appt = _get(appt_id)
     if appt["status"] != "pending":
         raise BookingError("Only pending requests can be approved.")

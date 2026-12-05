@@ -7,7 +7,7 @@
 <div class="panel">
   <form class="filters" method="get">
     <input type="search" name="q" value="{{ q }}" placeholder="Recipient or subject">
-    <select name="status" onchange="this.form.submit()"><option value="">Any status</option>{% for s in ['sent','logged','queued','failed'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <select name="status" data-autosubmit><option value="">Any status</option>{% for s in ['sent','logged','queued','failed'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
     <button class="btn btn-light" type="submit">Filter</button>
   </form>
   {% if rows %}

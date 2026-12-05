@@ -20,7 +20,7 @@
         {% elif appt.topic in MEDICARE_TOPICS %}<dt>Medicare Scope of Appointment</dt><dd><span class="danger-text">Missing: complete a Scope of Appointment with the customer before discussing plans.</span></dd>{% endif %}
         <dt>Broker</dt><dd>{{ (appt.b_first ~ ' ' ~ appt.b_last) if appt.b_first else 'Not assigned' }}</dd>
         {% if appt.location %}<dt>Location</dt><dd>{{ appt.location }}</dd>{% endif %}
-        {% if appt.meeting_link %}<dt>Meeting link</dt><dd><a href="{{ appt.meeting_link }}" target="_blank" rel="noopener">{{ appt.meeting_link }}</a></dd>{% endif %}
+        {% if appt.meeting_link %}<dt>Meeting link</dt><dd><a href="{{ appt.meeting_link|safe_url }}" target="_blank" rel="noopener">{{ appt.meeting_link }}</a></dd>{% endif %}
         {% if appt.staff_message %}<dt>Message to customer</dt><dd>{{ appt.staff_message }}</dd>{% endif %}
         <dt>Calendar</dt><dd>
           {% if appt.google_event_id %}<span class="badge badge-confirmed">Google Calendar</span>{% endif %}

@@ -4,7 +4,8 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from ..core import audit, full_name
 from ..db import execute, query, utcnow_str
 from ..emails import base_values, send_template
-from ..security import (consume_token, create_token, get_user, hash_password, home_for, login_locked,
+from ..security import (consume_token, create_token, end_pending_tokens, get_user, hash_password, home_for,
+                        login_locked, too_many,
                         login_required, login_user, public, logout_user, password_problems, peek_token, safe_next,
                         verify_password)
 
@@ -39,6 +40,9 @@ def register():
         email = form.get("email", "").strip().lower()
         password = form.get("password", "")
         errors = []
+        if too_many(("register", "guest_account_claim_requested"), 60, 5, ip=request.remote_addr or ""):
+            flash("Too many sign-ups from your connection. Please try again later or call us.", "error")
+            return render_template("auth/register.html", form=form), 429
         if not form.get("first_name", "").strip() or not form.get("last_name", "").strip():
             errors.append("Please enter your first and last name.")
         if "@" not in email or "." not in email.split("@")[-1]:
@@ -123,8 +127,13 @@ def logout():
 @public
 def forgot_password():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        user = query("SELECT * FROM users WHERE email = ? AND is_active = 1", (email,), one=True)
+        email = request.form.get("email", "").strip().lower()[:200]
+        ip = request.remote_addr or ""
+        limited = (too_many(("password_reset_form",), 60, 5, ip=ip)
+                   or too_many(("password_reset_form",), 60, 3, username=email))
+        audit("password_reset_form", "auth", "Reset requested" + (" (rate limited, nothing sent)" if limited else ""),
+              user={"id": None, "email": email, "role": ""})
+        user = None if limited else query("SELECT * FROM users WHERE email = ? AND is_active = 1", (email,), one=True)
         if user:
             send_reset(user)
             audit("password_reset_requested", "auth", "Reset link emailed", user=user)
@@ -148,6 +157,7 @@ def reset_password(token):
             flash("Password needs " + ", ".join(problems) + "." if problems else "Passwords do not match.", "error")
             return render_template("auth/reset.html", token=token), 400
         user_id = consume_token(token, "reset")
+        end_pending_tokens(user_id)
         execute("UPDATE users SET password_hash=?, session_version=session_version+1, must_change_password=0,"
                 " email_verified=1, is_guest=0 WHERE id=?", (hash_password(password), user_id))
         user = get_user(user_id)
@@ -175,8 +185,12 @@ def verify_email(token):
 def verify_notice():
     if request.method == "POST":
         if not g.user["email_verified"]:
-            send_verification(g.user)
-            flash("A new verification link was sent to " + g.user["email"] + ".", "success")
+            if too_many(("verification_resent",), 60, 3, username=g.user["email"]):
+                flash("We've already sent several links. Please check your spam folder or try again in an hour.", "error")
+            else:
+                send_verification(g.user)
+                audit("verification_resent", "auth", "Verification link resent")
+                flash("A new verification link was sent to " + g.user["email"] + ".", "success")
         return redirect(url_for("auth.verify_notice"))
     return render_template("auth/verify_notice.html")
 
@@ -218,6 +232,7 @@ def change_password():
         else:
             execute("UPDATE users SET password_hash=?, session_version=session_version+1, must_change_password=0 WHERE id=?",
                     (hash_password(new), g.user["id"]))
+            end_pending_tokens(g.user["id"])
             user = get_user(g.user["id"])
             login_user(user)   # keep this session, end all others
             audit("password_changed", "auth", "Changed own password", user=user)

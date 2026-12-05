@@ -293,3 +293,78 @@ def test_guest_link_expires_after_appointment(client, app):
     with app.app_context():
         execute("UPDATE appointments SET end_at=? WHERE manage_token=?", (recent, token))
     assert client.get(f"/appointment/{token}").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Hardening from the defensive review
+# ---------------------------------------------------------------------------
+def test_security_headers_present(client):
+    r = client.get("/")
+    csp = r.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'self'" in csp and "object-src 'none'" in csp
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and "camera=()" in r.headers["Permissions-Policy"]
+    https = client.get("/", base_url="https://localhost")
+    assert "max-age=" in https.headers["Strict-Transport-Security"]
+
+
+def test_no_inline_javascript_in_templates():
+    import glob, re as _re
+    for path in glob.glob("broker/templates/**/*.html", recursive=True):
+        text = open(path).read()
+        assert not _re.search(r"\son[a-z]+=\"", text), path
+        assert not _re.search(r"<script(?![^>]*\bsrc=)", text), path
+
+
+def test_meeting_link_must_be_https(client, app):
+    staff = create_staff(client, app)
+    register_customer(client, app)
+    appt_id, _ = book(client)
+    logout(client)
+    login(client, "broker@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt_id}/action",
+         {"action": "approve", "broker_id": staff["id"], "meeting_link": "ftp://example.com/room"})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "pending"
+    post(client, f"/staff/appointments/{appt_id}/action",
+         {"action": "approve", "broker_id": staff["id"], "meeting_link": "https://meet.example.com/abc"})
+    assert db(app, "SELECT meeting_link FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "https://meet.example.com/abc"
+
+
+def test_stranger_cannot_lock_out_the_owner(client, app):
+    attacker = app.test_client()
+    attacker.environ_base["REMOTE_ADDR"] = "203.0.113.9"
+    for _ in range(6):
+        login(attacker, "admin@test.io", "wrong-password")
+    assert login(attacker, "admin@test.io", "Admin12345!").status_code == 429     # attacker's connection is locked
+    client.environ_base["REMOTE_ADDR"] = "198.51.100.7"
+    assert login(client, "admin@test.io", "Admin12345!").status_code == 302       # the real admin still gets in
+
+
+def test_forgot_password_is_rate_limited(client, app):
+    register_customer(client, app)
+    logout(client)
+    client.get("/forgot-password")
+    for _ in range(6):
+        post(client, "/forgot-password", {"email": "maria@test.io"})
+    sent = db(app, "SELECT COUNT(*) FROM email_log WHERE to_email='maria@test.io' AND template_key='password_reset'", one=True)[0]
+    assert sent == 3
+
+
+def test_resend_verification_is_rate_limited(client, app):
+    register_customer(client, app, verify=False)
+    for _ in range(5):
+        post(client, "/verify-email", {})
+    n = db(app, "SELECT COUNT(*) FROM email_log WHERE to_email='maria@test.io' AND template_key='verify_email'", one=True)[0]
+    assert n == 4   # 1 at sign-up + 3 resends
+
+
+def test_password_change_cancels_old_reset_links(client, app):
+    register_customer(client, app)
+    logout(client)
+    post(client, "/forgot-password", {"email": "maria@test.io"})
+    old_link = delivered_link(app, "maria@test.io", "reset-password")
+    login(client, "maria@test.io", "Secret12345")
+    post(client, "/account/password", {"current_password": "Secret12345", "password": "Newer12345x",
+                                       "confirm_password": "Newer12345x"})
+    logout(client)
+    r = client.get(old_link)
+    assert r.status_code == 302 and "/forgot-password" in r.headers["Location"]

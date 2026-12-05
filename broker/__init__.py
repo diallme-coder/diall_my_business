@@ -40,11 +40,19 @@ def create_app(overrides=None):
         security.check_csrf()
         return security.enforce_route_policy()
 
+    csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+           "font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; "
+           "base-uri 'self'; form-action 'self' https://accounts.google.com https://login.microsoftonline.com")
+
     @app.after_request
     def _headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Content-Security-Policy", csp)   # files/media set their own stricter policy
+        resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        if request.is_secure:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         if request.path.startswith(("/portal", "/staff", "/admin", "/account")):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -81,6 +89,7 @@ def create_app(overrides=None):
     app.jinja_env.filters.update(
         md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,
         datetime=core.fmt_datetime, ago=core.time_ago,
+        safe_url=lambda v: v if isinstance(v, str) and v.lower().startswith(("https://", "http://")) else "",
         mon=lambda v: core.to_local(v).strftime("%b") if v else "",
         dom=lambda v: str(core.to_local(v).day) if v else "",
         time_sec=lambda v: core.to_local(v).strftime("%H:%M:%S %Z") if v else "",

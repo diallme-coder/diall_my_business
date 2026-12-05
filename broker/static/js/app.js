@@ -10,6 +10,11 @@
     if (btn) btn.parentElement.remove();
   });
 
+  // Filters that apply as soon as they change (no inline JavaScript, so a strict CSP can block injected scripts)
+  $$("[data-autosubmit]").forEach(function (el) {
+    el.addEventListener("change", function () { el.form.submit(); });
+  });
+
   // Confirm dangerous actions
   $$("form[data-confirm]").forEach(function (form) {
     form.addEventListener("submit", function (e) {

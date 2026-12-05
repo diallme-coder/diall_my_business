@@ -160,6 +160,8 @@ def user_edit(uid):
             temp = generate_temp_password()
             execute("UPDATE users SET password_hash=?, must_change_password=1, session_version=session_version+1 WHERE id=?",
                     (hash_password(temp), uid))
+            from ..security import end_pending_tokens
+            end_pending_tokens(uid)
             audit("password_reset_by_admin", "user", f"Temporary password set for {user['email']}")
             flash(f"Temporary password for {user['email']}: {temp} — share it securely. "
                   "They must change it at next sign-in.", "success")
