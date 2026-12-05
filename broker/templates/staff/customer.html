@@ -38,7 +38,7 @@
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Date</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
           <tbody>{% for a in appts %}<tr><td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td><td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>
-            <td class="right">{% if has_perm('appointments') %}<a href="{{ url_for('staff.appointment', appt_id=a.id) }}">Open</a>{% endif %}</td></tr>{% endfor %}</tbody>
+            <td class="right">{% if has_perm('appointments') and can_open(a) %}<a href="{{ url_for('staff.appointment', appt_id=a.id) }}">Open</a>{% endif %}</td></tr>{% endfor %}</tbody>
         </table></div>
       {% else %}<p class="muted">No appointments.</p>{% endif %}
     </section>

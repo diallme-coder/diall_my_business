@@ -32,6 +32,8 @@
     <label class="check"><input type="checkbox" name="allow_guest_booking" value="1" {% if site.allow_guest_booking %}checked{% endif %}>
       <span>Let visitors request an appointment with just their name, email and phone (no account).
       They get a private link by email to view, cancel or send documents.</span></label>
+    <label>Private links stop working this many days after the appointment
+      <input type="number" name="guest_link_days" min="1" max="365" value="{{ site.guest_link_days or 30 }}" style="max-width:140px"></label>
   </section>
   <section class="panel">
     <h2>Notifications</h2>

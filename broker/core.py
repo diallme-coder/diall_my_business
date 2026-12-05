@@ -193,7 +193,8 @@ DOC_CATEGORIES = {
     "other": "Additional supporting documents",
 }
 PERMISSIONS = {
-    "appointments": "Manage appointments",
+    "appointments": "Manage own & unassigned appointments",
+    "all_appointments": "See & manage all brokers' appointments",
     "customers": "View customers & add notes",
     "documents": "View customer documents",
     "email": "Email customers",
@@ -240,12 +241,16 @@ def notify(user_id, title, body="", link=""):
     )
 
 
-def notify_staff(title, body="", link=""):
+def notify_staff(title, body="", link="", broker_id=None):
+    """Notify staff who can act on it. For an assigned appointment (broker_id set) only the
+    assigned broker, admins and staff who manage all appointments are told."""
     for row in query(
         "SELECT id, role, permissions FROM users WHERE role IN ('staff','admin') AND is_active = 1"
     ):
         perms = row["permissions"].split(",")
-        if row["role"] == "admin" or "appointments" in perms:
+        if row["role"] == "admin" or "all_appointments" in perms:
+            notify(row["id"], title, body, link)
+        elif "appointments" in perms and (broker_id is None or row["id"] == broker_id):
             notify(row["id"], title, body, link)
 
 

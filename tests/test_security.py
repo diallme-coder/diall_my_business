@@ -197,3 +197,99 @@ def test_route_without_policy_is_refused(tmp_path):
     app.add_url_rule("/forgotten-debug-page", "forgotten", lambda: "secret data")   # no decorator
     assert unguarded_endpoints(app) == ["forgotten"]
     assert app.test_client().get("/forgotten-debug-page").status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Brokers see only their own and unassigned appointments
+# ---------------------------------------------------------------------------
+def _two_brokers_one_booking(client, app):
+    a = create_staff(client, app, email="a@test.io")
+    b = create_staff(client, app, email="b@test.io")
+    register_customer(client, app)
+    appt_id, _ = book(client)
+    logout(client)
+    return a, b, appt_id
+
+
+def test_brokers_limited_to_own_appointments(client, app):
+    a, b, appt_id = _two_brokers_one_booking(client, app)
+    # Unassigned request: both brokers can see it
+    login(client, "b@test.io", "Broker12345")
+    assert client.get(f"/staff/appointments/{appt_id}").status_code == 200
+    logout(client)
+    # Broker A can only assign it to themselves
+    login(client, "a@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": b["id"]})
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "pending"
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": a["id"]})
+    assert db(app, "SELECT broker_id FROM appointments WHERE id=?", (appt_id,), one=True)[0] == a["id"]
+    logout(client)
+    # Now it's A's: B can't see, open or change it, even by typing the URL
+    login(client, "b@test.io", "Broker12345")
+    assert b"Maria" not in client.get("/staff/appointments?scope=all").data
+    assert b"Maria" not in client.get("/staff/").data
+    assert client.get(f"/staff/appointments/{appt_id}").status_code == 404
+    for action in ("cancel", "complete", "note", "remind", "reschedule"):
+        r = post(client, f"/staff/appointments/{appt_id}/action", {"action": action, "note": "x",
+                                                                    "new_start": "2030-01-01T10:00"})
+        assert r.status_code == 404, action
+    assert db(app, "SELECT status FROM appointments WHERE id=?", (appt_id,), one=True)[0] == "confirmed"
+    logout(client)
+    # Admin sees everything and can reassign
+    login(client, "admin@test.io", "Admin12345!")
+    assert client.get(f"/staff/appointments/{appt_id}").status_code == 200
+    tomorrow = (__import__("datetime").date.today() + __import__("datetime").timedelta(days=3)).isoformat() + "T15:00"
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "reschedule", "new_start": tomorrow,
+                                                           "broker_id": b["id"]})
+    assert db(app, "SELECT broker_id FROM appointments WHERE id=?", (appt_id,), one=True)[0] == b["id"]
+
+
+def test_all_appointments_permission_sees_everything(client, app):
+    a, b, appt_id = _two_brokers_one_booking(client, app)
+    login(client, "a@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": a["id"]})
+    logout(client)
+    create_staff(client, app, email="mgr@test.io", perms=("appointments", "all_appointments"))
+    login(client, "mgr@test.io", "Broker12345")
+    assert client.get(f"/staff/appointments/{appt_id}").status_code == 200
+    assert b"Maria" in client.get("/staff/appointments?scope=all").data
+
+
+def test_cancel_notifies_only_assigned_broker(client, app):
+    a, b, appt_id = _two_brokers_one_booking(client, app)
+    login(client, "a@test.io", "Broker12345")
+    post(client, f"/staff/appointments/{appt_id}/action", {"action": "approve", "broker_id": a["id"]})
+    logout(client)
+    login(client, "maria@test.io", "Secret12345")
+    post(client, f"/portal/appointments/{appt_id}/cancel", {})
+    q = "SELECT COUNT(*) FROM notifications WHERE user_id=? AND title LIKE '%cancelled%'"
+    assert db(app, q, (a["id"],), one=True)[0] == 1 and db(app, q, (b["id"],), one=True)[0] == 0
+
+
+# ---------------------------------------------------------------------------
+# Guest private links expire
+# ---------------------------------------------------------------------------
+def test_guest_link_expires_after_appointment(client, app):
+    create_staff(client, app)
+    r = guest_book(client)
+    token = r.headers["Location"].rsplit("/", 1)[-1]
+    from broker.db import execute
+    with app.app_context():
+        execute("UPDATE appointments SET start_at='2020-01-01 15:00:00', end_at='2020-01-01 15:30:00' WHERE manage_token=?",
+                (token,))
+    r = client.get(f"/appointment/{token}")
+    assert r.status_code == 410 and b"expired" in r.data
+    r = post(client, f"/appointment/{token}", {"action": "upload", "category": "income",
+                                               "files": [(io.BytesIO(b"%PDF"), "x.pdf")]}, content_type="multipart/form-data")
+    assert r.status_code == 410
+    # Emails no longer point to the dead link
+    with app.test_request_context():
+        from broker.emails import base_values
+        from broker.db import query
+        user = query("SELECT * FROM users WHERE email='guest@test.io'", one=True)
+        assert base_values(user)["portal_link"].endswith("/register")
+    # Recent appointments still work (within the configured days)
+    recent = (__import__("datetime").datetime.now(__import__("datetime").timezone.utc) - __import__("datetime").timedelta(days=10)).strftime("%Y-%m-%d %H:%M:%S")
+    with app.app_context():
+        execute("UPDATE appointments SET end_at=? WHERE manage_token=?", (recent, token))
+    assert client.get(f"/appointment/{token}").status_code == 200

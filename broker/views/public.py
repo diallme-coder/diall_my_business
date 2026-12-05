@@ -158,6 +158,13 @@ def _guest_booking(page):
 # ---------------------------------------------------------------------------
 # Private appointment page (link sent by email) — works without signing in
 # ---------------------------------------------------------------------------
+def guest_link_expired(appt):
+    """Private links stop working N days after the appointment (setting 'guest_link_days')."""
+    from ..core import parse_utc
+    days = int(get_setting("guest_link_days", 30) or 30)
+    return parse_utc(appt["end_at"]) + timedelta(days=days) < datetime.now(timezone.utc)
+
+
 @bp.route("/appointment/<token>", methods=["GET", "POST"])
 @public
 def manage_appointment(token):
@@ -174,6 +181,8 @@ def manage_appointment(token):
             return redirect(url_for("customer.appointment", appt_id=appt["id"]))
         flash("Please sign in to manage this appointment.", "info")
         return redirect(url_for("auth.login", next=url_for("customer.appointment", appt_id=appt["id"])))
+    if guest_link_expired(appt):
+        return render_template("public/link_expired.html"), 410
     g.actor = {"id": customer["id"], "email": customer["email"], "role": "guest"}
     if request.method == "POST":
         action = request.form.get("action")

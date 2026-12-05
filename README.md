@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 38 end-to-end and security tests (see SECURITY_AUDIT.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 42 end-to-end and security tests (see SECURITY_AUDIT.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -55,7 +55,7 @@ There are 38 end-to-end and security tests (see SECURITY_AUDIT.md). They cover r
 - Staff **approve** (assign a broker, add a location or video link), **decline**, **reschedule**, **cancel**, **mark completed** and add **consultation notes**. Customers can cancel their own upcoming appointments.
 
 ### Booking without an account
-On by default; turn it off in **Booking & settings**. A guest gives their name, email and phone, picks a time and gets the same emails as account holders. The links in those emails open a private page for that appointment, where they can view it, cancel it or upload documents. Staff see a **Guest** badge and can invite the guest to create an account. If the guest later registers with the same email, they get a link by email to confirm it, and all their earlier appointments appear in their portal. Spam protection: a hidden field that only bots fill in, 5 guest bookings per hour per IP address, and 3 upcoming appointments per guest email.
+On by default; turn it off in **Booking & settings**. A guest gives their name, email and phone, picks a time and gets the same emails as account holders. The links in those emails open a private page for that appointment, where they can view it, cancel it or upload documents. The link stops working 30 days after the appointment; you can change this in Booking & settings. Staff see a **Guest** badge and can invite the guest to create an account. If the guest later registers with the same email, they get a link by email to confirm it, and all their earlier appointments appear in their portal. Spam protection: a hidden field that only bots fill in, 5 guest bookings per hour per IP address, and 3 upcoming appointments per guest email.
 
 ### Automatic emails
 | Event | Email |
@@ -78,7 +78,7 @@ Every sign-in (including failed ones), appointment change, user or permission ch
 Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Logo, colors & themes** you can upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
 
 ### Permissions
-Administrators have everything. Each staff account gets any of these permissions: manage appointments, view customers, view documents, email customers, manage customer accounts, edit the website and view the audit log.
+Administrators have everything. Each staff account gets any of these permissions: manage own and unassigned appointments, see and manage **all** brokers' appointments (for office managers), view customers, view documents, email customers, manage customer accounts, edit the website and view the audit log. A broker without the "all appointments" permission only sees appointments assigned to them, plus new unassigned requests, and can only assign appointments to themselves.
 
 ---
 

@@ -230,10 +230,8 @@ def cancel(appt_id, message="", by_customer=False):
            "/portal/appointments")
     if by_customer:
         notify_staff("Appointment cancelled by customer",
-                     f"{full_name(customer)} · {fmt_datetime(appt['start_at'])}", f"/staff/appointments/{appt_id}")
-        if appt["broker_id"]:
-            notify(appt["broker_id"], "Your appointment was cancelled",
-                   f"{full_name(customer)} · {fmt_datetime(appt['start_at'])}", f"/staff/appointments/{appt_id}")
+                     f"{full_name(customer)} · {fmt_datetime(appt['start_at'])}", f"/staff/appointments/{appt_id}",
+                     broker_id=appt["broker_id"])
     if was_confirmed:
         calendar_sync.sync_appointment(appt_id, "delete")
 

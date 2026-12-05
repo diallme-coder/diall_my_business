@@ -16,9 +16,32 @@ bp = Blueprint("staff", __name__, url_prefix="/staff")
 staff_required = role_required("staff", "admin")
 
 
+def sees_all_appointments():
+    """Admins and staff with 'all_appointments' see every broker's appointments."""
+    return g.user["role"] == "admin" or has_perm("all_appointments")
+
+
+def scope_sql(alias="a"):
+    """SQL filter limiting a broker to their own and still-unassigned appointments."""
+    if sees_all_appointments():
+        return "", []
+    return f" AND ({alias}.broker_id = ? OR {alias}.broker_id IS NULL)", [g.user["id"]]
+
+
+def can_open(appt_row):
+    return sees_all_appointments() or appt_row["broker_id"] in (None, g.user["id"])
+
+
 def _brokers():
+    if not sees_all_appointments():   # a broker can only assign appointments to themselves
+        return [g.user]
     rows = query("SELECT * FROM users WHERE role IN ('staff','admin') AND is_active=1 ORDER BY first_name, last_name")
     return [r for r in rows if r["role"] == "admin" or "appointments" in r["permissions"].split(",")]
+
+
+def _check_assignee(broker_id):
+    if broker_id and not sees_all_appointments() and str(broker_id) != str(g.user["id"]):
+        raise svc.BookingError("You can only assign appointments to yourself.")
 
 
 def _local_day_bounds(offset_days=0, span_days=1):
@@ -42,17 +65,18 @@ def dashboard():
         # e.g. a website editor: no customer data on the dashboard
         return render_template("staff/dashboard.html", today=[], upcoming=[], pending=[], activity=[], mine=[],
                                stats=None)
+    scope, sargs = scope_sql()
     today = query(APPT_SELECT + " WHERE a.status IN ('confirmed','completed') AND a.start_at >= ? AND a.start_at < ?"
-                  " ORDER BY a.start_at", (day_start, day_end))
+                  + scope + " ORDER BY a.start_at", (day_start, day_end, *sargs))
     upcoming = query(APPT_SELECT + " WHERE a.status='confirmed' AND a.start_at >= ? AND a.start_at < ?"
-                     " ORDER BY a.start_at LIMIT 12", (week_start, week_end))
-    pending = query(APPT_SELECT + " WHERE a.status='pending' ORDER BY a.start_at LIMIT 12")
+                     + scope + " ORDER BY a.start_at LIMIT 12", (week_start, week_end, *sargs))
+    pending = query(APPT_SELECT + " WHERE a.status='pending'" + scope + " ORDER BY a.start_at LIMIT 12", sargs)
     activity = query("SELECT * FROM audit_log WHERE role='customer' ORDER BY id DESC LIMIT 12")
     stats = {
         "today": len(today),
-        "pending": scalar("SELECT COUNT(*) FROM appointments WHERE status='pending'"),
-        "week": scalar("SELECT COUNT(*) FROM appointments WHERE status='confirmed' AND start_at >= ? AND start_at < ?",
-                       (day_start, week_end)),
+        "pending": scalar("SELECT COUNT(*) FROM appointments a WHERE a.status='pending'" + scope, sargs),
+        "week": scalar("SELECT COUNT(*) FROM appointments a WHERE a.status='confirmed' AND a.start_at >= ? AND a.start_at < ?"
+                       + scope, (day_start, week_end, *sargs)),
         "customers": scalar("SELECT COUNT(*) FROM users WHERE role='customer'"),
         "new_docs": scalar("SELECT COUNT(*) FROM documents WHERE created_at >= ?",
                            (to_db(datetime.now(timezone.utc) - timedelta(days=7)),)),
@@ -85,6 +109,8 @@ def appointments():
         where.append("a.start_at < ?"); args.append(utcnow_str())
     if request.args.get("mine"):
         where.append("a.broker_id=?"); args.append(g.user["id"])
+    if not sees_all_appointments():
+        where.append("(a.broker_id = ? OR a.broker_id IS NULL)"); args.append(g.user["id"])
     if q:
         where.append("(c.first_name || ' ' || c.last_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)")
         args += [f"%{q}%"] * 3
@@ -95,7 +121,7 @@ def appointments():
 
 def _appt_or_404(appt_id):
     appt = query(APPT_SELECT + " WHERE a.id=?", (appt_id,), one=True)
-    if not appt:
+    if not appt or not can_open(appt):   # another broker's appointment: behave as if it doesn't exist
         abort(404)
     return appt
 
@@ -139,6 +165,7 @@ def appointment_action(appt_id):
     try:
         if action == "approve":
             broker_id = request.form.get("broker_id") or g.user["id"]
+            _check_assignee(broker_id)
             _calendar_flash(svc.approve(appt_id, broker_id, request.form.get("location", ""),
                                         request.form.get("meeting_link", ""), msg))
             flash("Appointment confirmed. The customer was emailed a confirmation with a calendar invite.", "success")
@@ -152,6 +179,7 @@ def appointment_action(appt_id):
                 raise svc.BookingError("Please enter the new date and time.")
             new_start = local.replace(tzinfo=agency_tz())
             broker_id = request.form.get("broker_id") or None
+            _check_assignee(broker_id)
             _calendar_flash(svc.reschedule(appt_id, new_start, broker_id, msg))
             flash("Appointment rescheduled and the customer was notified.", "success")
         elif action == "cancel":
@@ -242,7 +270,8 @@ def customer(cid):
                   " WHERE n.customer_id=? ORDER BY n.id DESC", (cid,))
     emails = query("SELECT * FROM email_log WHERE user_id=? ORDER BY id DESC LIMIT 15", (cid,))
     have = {d["category"] for d in docs}
-    return render_template("staff/customer.html", c=c, appts=appts, docs=docs, notes=notes, emails=emails, have=have)
+    return render_template("staff/customer.html", c=c, appts=appts, docs=docs, notes=notes, emails=emails, have=have,
+                           can_open=can_open)
 
 
 @bp.route("/customers/<int:cid>/email", methods=["GET", "POST"])

@@ -41,8 +41,12 @@ def base_values(user=None):
                       customer_email=user["email"])
         if user["role"] == "customer" and user["is_guest"]:
             # Guests have no portal: link to their latest appointment's private page instead.
+            from datetime import datetime, timedelta, timezone
+            from .core import DB_FMT, get_setting
+            days = int(get_setting("guest_link_days", 30) or 30)
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime(DB_FMT)
             row = query("SELECT manage_token FROM appointments WHERE customer_id=? AND manage_token IS NOT NULL"
-                        " ORDER BY id DESC LIMIT 1", (user["id"],), one=True)
+                        " AND end_at >= ? ORDER BY id DESC LIMIT 1", (user["id"], cutoff), one=True)
             values["portal_link"] = (f"{cfg['PUBLIC_BASE_URL']}/appointment/{row['manage_token']}" if row
                                      else f"{cfg['PUBLIC_BASE_URL']}/register")
     if has_request_context() and g.get("user") and g.user["role"] != "customer":

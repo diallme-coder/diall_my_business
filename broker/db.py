@@ -268,6 +268,7 @@ DEFAULT_SETTINGS = {
     "closed_dates": [],
     "office_location": "123 Main Street, Suite 200, New York, NY 10001",
     "allow_guest_booking": True,
+    "guest_link_days": 30,
 }
 
 DEFAULT_PAGES = {

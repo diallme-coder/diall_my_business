@@ -14,7 +14,9 @@
       {% for k, v in APPT_STATUSES.items() %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
     <input type="hidden" name="scope" value="{{ scope }}">
+    {% if current_user.role == 'admin' or has_perm('all_appointments') %}
     <label class="check inline"><input type="checkbox" name="mine" value="1" {% if request.args.mine %}checked{% endif %} onchange="this.form.submit()"> Only mine</label>
+    {% else %}<span class="small muted">Showing your appointments and unassigned requests</span>{% endif %}
     <input type="search" name="q" value="{{ q }}" placeholder="Search customer name, email, phone">
     <button class="btn btn-light" type="submit">Filter</button>
   </form>

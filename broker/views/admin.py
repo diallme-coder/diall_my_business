@@ -431,6 +431,7 @@ def settings():
                 "timezone": tz if tz in available_timezones() else "America/New_York",
                 "staff_notify_email": f.get("staff_notify_email", "").strip(),
                 "allow_guest_booking": bool(f.get("allow_guest_booking")),
+                "guest_link_days": max(1, min(365, int(f.get("guest_link_days", 30) or 30))),
             }
         except ValueError:
             flash("Please enter whole numbers.", "error")

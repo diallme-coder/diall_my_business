@@ -42,7 +42,7 @@ All protection is enforced on the server. Menus that hide links are only cosmeti
 | `/portal/documents/<id>/file` | GET | Owning customer, or staff with `documents` | Owner check; staff views are audit-logged | ✅ |
 | `/portal/api/slots` | GET | Signed in | Free slots only | ✅ |
 | `/staff/` | GET | Staff or admin | **Customer data only with the `appointments` / `customers` permissions** | 🔧 M2 |
-| `/staff/appointments`, `/staff/appointments/<id>` | GET | `appointments` | Shared agency queue (by design). Documents shown only with `documents`. | ✅ |
+| `/staff/appointments`, `/staff/appointments/<id>` | GET | `appointments` | Own and unassigned only (all with `all_appointments` or admin); others 404. Documents shown only with `documents`. | ✅ |
 | `/staff/appointments/<id>/action` | POST | `appointments` | **Assigned broker must be an active broker** | 🔧 M1 |
 | `/staff/customers`, `/staff/customers/<cid>` | GET, POST | `customers` (upload also needs `documents`; invite also needs `email`) | Customers only (`role='customer'`) | ✅ |
 | `/staff/customers/<cid>/email` | GET, POST | **`customers` and `email`** | **Only templates marked "staff can send"** | 🔧 L2, L3 |
@@ -133,15 +133,18 @@ if missing:
 
 **Rule for new routes:** every view needs one of `@public`, `@login_required`, `@role_required(...)` or `@perm_required(...)`. Any handler that takes an ID must filter by the current user (customers) or check the permission that covers that record (staff).
 
+## Follow-up hardening (done after the audit)
+- **Brokers see only their own appointments.** Staff with `appointments` see and act on appointments assigned to them, plus unassigned requests so new bookings still get picked up, and can assign only themselves. Another broker's appointment returns 404, even when the URL is typed directly. Admins, and staff with the new **`all_appointments`** permission ("See & manage all brokers' appointments"), see everything and can reassign. Cancellation alerts go only to the assigned broker, admins and `all_appointments` staff. Tests: `test_brokers_limited_to_own_appointments`, `test_all_appointments_permission_sees_everything`, `test_cancel_notifies_only_assigned_broker`.
+- **Guest private links expire** a set number of days after the appointment (default 30; **Booking & settings**). An expired link shows an "expired" page (HTTP 410) and refuses uploads and cancellations. Emails no longer point to expired links. Test: `test_guest_link_expires_after_appointment`.
+
 ## By design (reviewed, not changed)
-- Any staff member with `appointments` can act on any appointment, because it's one shared agency queue. Restrict this to assigned brokers if your agency needs that.
 - Staff with `documents` can open any customer's documents. Every view is written to the audit log.
+- Staff with `customers` can view any customer's profile, which is needed to answer calls.
 - Staff with `users` can reset customer passwords and change customer emails. Grant it only to trusted staff.
-- Guest private links don't expire. Anyone holding a link can view or cancel that one booking and upload files to it. Consider expiring them about 30 days after the appointment.
 - Public pages, `/api/slots` and `/media/*` contain no customer data.
 
 ## Re-running the checks
 ```bash
-python -m pytest -q        # 38 tests; tests/test_security.py covers everything above
+python -m pytest -q        # 42 tests; tests/test_security.py covers everything above
 ```
 `test_staff_and_admin_areas_reject_visitors_and_customers` and `test_staff_permissions_enforced_per_route` request **every** `/staff/` and `/admin/` route automatically, so new routes are covered without writing new tests.
