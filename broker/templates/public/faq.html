@@ -1,13 +1,22 @@
 {% extends "public/layout.html" %}
+{% from "partials/page_hero.html" import page_hero, cta_band with context %}
 {% set c = page.content %}
 {% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
 {% block content %}
-<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+{{ page_hero(c, 'faq', 'Answers in plain language') }}
 <section class="section">
   <div class="container narrow faq">
     {% for item in c["items"] %}
-      <details {% if loop.first %}open{% endif %}><summary>{{ item.q }}</summary><div class="prose">{{ item.a|md }}</div></details>
+      <details {% if loop.first %}open{% endif %} data-reveal><summary>{{ item.q }}</summary><div class="prose faq-answer">{{ item.a|md }}</div></details>
     {% endfor %}
+    <div class="faq-more" data-reveal>
+      <div class="faq-more-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 12h-2v-2h2zm0-4h-2V6h2z"/></svg></div>
+      <div><h3>Still have a question?</h3><p class="muted">A licensed agent can answer it during a free consultation, or call us during office hours.</p></div>
+      <div class="faq-more-actions">
+        <a class="btn btn-accent" href="{{ url_for('public.book') }}">Book a consultation</a>
+        {% if site.contact_phone %}<a class="btn btn-light" href="tel:{{ site.contact_phone }}">Call {{ site.contact_phone }}</a>{% endif %}
+      </div>
+    </div>
   </div>
 </section>
 {% endblock %}

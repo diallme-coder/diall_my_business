@@ -415,15 +415,15 @@
 
   // Home page motion: 3D tilt that follows the pointer, pause when off screen, reveal sections on scroll.
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var scene = $("[data-hero-scene]");
-  if (scene && "IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { scene.classList.toggle("paused", !e.isIntersecting); });
-    }).observe(scene);
+  if ("IntersectionObserver" in window) {
+    var sceneObs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { e.target.classList.toggle("paused", !e.isIntersecting); });
+    });
+    $$("[data-hero-scene]").forEach(function (sc) { sceneObs.observe(sc); });
   }
-  var stage = $("[data-tilt]");
-  if (stage && !reduceMotion && window.matchMedia("(pointer: fine)").matches) {
-    var hero = stage.closest(".hero") || document.body, frame = null;
+  $$("[data-tilt]").forEach(function (stage) {
+    if (reduceMotion || !window.matchMedia("(pointer: fine)").matches) return;
+    var hero = stage.closest(".hero, .page-hero") || document.body, frame = null;
     hero.addEventListener("pointermove", function (e) {
       if (frame) return;
       frame = requestAnimationFrame(function () {
@@ -437,7 +437,7 @@
     hero.addEventListener("pointerleave", function () {
       stage.style.setProperty("--ry", "0deg"); stage.style.setProperty("--rx", "0deg");
     });
-  }
+  });
   var revealEls = $$("[data-reveal]");
   if (revealEls.length && "IntersectionObserver" in window && !reduceMotion) {
     document.documentElement.classList.add("reveal-ready");
@@ -445,7 +445,7 @@
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         var siblings = Array.prototype.indexOf.call(e.target.parentNode.children, e.target);
-        e.target.style.transitionDelay = Math.min(siblings, 4) * 90 + "ms";
+        e.target.style.transitionDelay = Math.min(siblings, 4) * 60 + "ms";   // motion system: 60 ms stagger, max 4 steps
         e.target.classList.add("in"); ro.unobserve(e.target);
       });
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });

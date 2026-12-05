@@ -132,6 +132,21 @@ The home page hero has a looping motion scene in the style of 3D web headers: a 
 - It pauses when scrolled out of view, and people who turned on "reduce motion" on their device see the finished, still version.
 - It is illustration only: no insurance company logo or card, no claims.
 
+## Public pages and motion system
+Every public page (Home, About, Services, FAQ, Contact) now opens with an animated glass header and ends with the same booking band.
+
+| Page | Header animation | Page finishing |
+|---|---|---|
+| Home | Coverage-journey card ticking off steps, orbit, chips, particles | Features, plan links, services fade up |
+| About | Three licensed-agent avatars on a floating glass card, "No pressure" and "Independent" chips | Promise list shown as check cards; plans we help with; booking band |
+| Services | Three glass steps (eligibility, choose, enroll) gently fanning | A different icon per service; orange booking button; plan cards fade up; booking band |
+| FAQ | A question bubble, typing dots, then the answer, every 8 s | Answers slide open; "Still have a question?" card with book and call buttons |
+| Contact | Glass street map with a bouncing pin and ripple; Call, Email, Video chips | Call, email and visit rows (with Get directions) beside an Office hours panel with the booking button |
+
+**Motion tokens** (top of `app.css`): `--dur-fast` 150ms (hover), `--dur-normal` 250ms (FAQ open), `--dur-reveal` 450ms (scroll reveals, staggered 60ms, at most 4 steps, so every sequence ends within 500ms), `--dur-entrance` 650ms (headers); `--loop-calm` 7s and `--loop-slow` 14s for ambient loops; easings `--ease-standard`, `--ease-enter`, `--ease-pop`.
+**Rules:** calm, slow loops; anything you interact with responds within 250ms; nothing animates on the way out; compliance disclosures, the footer, forms, phone numbers and addresses never animate; animations pause off screen; with "reduce motion" everything is still and complete; header illustrations are hidden on phones so content comes first.
+**QA (Dec 2026):** checked at 1360, 900 and 390px for overflow, console errors, WCAG AA text contrast, visible keyboard focus, 44px touch targets, reduced motion and that no disclosure sits inside an animated block.
+
 ## Booking calendar
 Step 2 of booking (public guest form and customer portal) is a scheduling card: on the left the agency name, meeting length, the chosen date and time and a short description; in the middle a month calendar (Sunday first) where open days are tinted circles and the chosen day is filled; on the right the open times for that day as a list of buttons; the agency time zone below the calendar. Months with open days can be paged with the arrows. On phones the parts stack and times show two per row.
 

@@ -1,12 +1,24 @@
 {% extends "public/layout.html" %}
+{% from "partials/page_hero.html" import page_hero, cta_band with context %}
 {% set c = page.content %}
 {% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
 {% block content %}
-<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+{{ page_hero(c, 'about', 'About ' ~ site.agency_name) }}
 <section class="section">
   <div class="container {{ 'split' if c.image else 'narrow' }}">
-    <div class="prose">{{ c.body|md }}</div>
-    {% if c.image %}<img class="rounded-img" src="{{ c.image }}" alt="">{% endif %}
+    <div class="prose about-prose" data-reveal>{{ c.body|md }}</div>
+    {% if c.image %}<img class="rounded-img" src="{{ c.image }}" alt="" data-reveal>{% endif %}
   </div>
 </section>
+{% set plans = offered_plans() %}
+{% if plans %}
+<section class="section section-alt">
+  <div class="container narrow center">
+    <h2 data-reveal>Plans we help with</h2>
+    <ul class="plan-chips plan-chips-center" data-reveal>{% for p in plans %}<li><a href="{{ url_for('public.services') }}#plans">{{ p.name }}</a></li>{% endfor %}</ul>
+    <p class="small muted">{{ carrier_disclosure() }}</p>
+  </div>
+</section>
+{% endif %}
+{{ cta_band() }}
 {% endblock %}

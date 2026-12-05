@@ -1,0 +1,62 @@
+{# Page header for the public pages: title + intro on the left, a small looping glass illustration on the right.
+   kind: about | services | faq | contact. Illustrations are decorative (aria-hidden) and make no claims. #}
+{% macro page_hero(c, kind, eyebrow) -%}
+<section class="page-hero page-hero-{{ kind }}">
+  <div class="container page-hero-grid">
+    <div class="page-hero-copy hero-intro">
+      <span class="eyebrow">{{ eyebrow }}</span>
+      <h1>{{ c.heading }}</h1>
+      {% if c.intro %}<p class="lead">{{ c.intro }}</p>{% endif %}
+      {{ caller() if caller }}
+    </div>
+    <div class="ph-scene" aria-hidden="true" data-hero-scene>
+      <span class="hs-orb ph-orb-1"></span><span class="hs-orb ph-orb-2"></span>
+      {% for i in range(8) %}<span class="hs-particle" style="--x:{{ (i * 41) % 100 }}%;--d:{{ 7 + (i * 5) % 7 }}s;--delay:-{{ (i * 17) % 9 }}s;--s:{{ 3 + i % 3 }}px"></span>{% endfor %}
+      <div class="ph-stage" data-tilt>
+        {% if kind == 'about' %}
+          <div class="ph-ring"><span class="hs-ring-dot"></span></div>
+          <div class="ph-glass ph-people">
+            {% for n in range(3) %}<span class="ph-avatar ph-avatar-{{ loop.index }}"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12zm0 2.2c-3.3 0-9 1.7-9 5V21h18v-1.8c0-3.3-5.7-5-9-5z"/></svg></span>{% endfor %}
+            <div class="ph-lines"><strong>Licensed agents</strong><small>Plain-language answers</small></div>
+          </div>
+          <div class="hs-chip ph-chip-a"><svg viewBox="0 0 24 24"><path d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z"/></svg><span><strong>No pressure</strong></span></div>
+          <div class="hs-chip ph-chip-b"><svg viewBox="0 0 24 24"><path d="M12.9 2.1 4 6v6c0 5 3.8 9.7 8.9 11 5.1-1.3 8.9-6 8.9-11V6zm-1 14.5-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z"/></svg><span><strong>Independent</strong></span></div>
+        {% elif kind == 'services' %}
+          {% for label, sub in [('Check eligibility', 'Household · income · age'), ('Choose a plan', 'Costs · doctors · drugs'), ('Apply & enroll', 'We help with the forms')] %}
+            <div class="ph-glass ph-stack ph-stack-{{ loop.index }}">
+              <span class="ph-num">{{ loop.index }}</span><div class="ph-lines"><strong>{{ label }}</strong><small>{{ sub }}</small></div>
+            </div>
+          {% endfor %}
+        {% elif kind == 'faq' %}
+          <div class="ph-bubble ph-q"><strong>Does it cost anything?</strong></div>
+          <div class="ph-bubble ph-typing"><i></i><i></i><i></i></div>
+          <div class="ph-bubble ph-a"><strong>No. Our help is free.</strong><small>Plan prices are the same with or without us.</small></div>
+          <div class="hs-chip ph-chip-c"><svg viewBox="0 0 24 24"><path d="M11 18h2v-2h-2zm1-16a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 2 2 1 1 0 0 0-1 1v2h2v-1.2A4 4 0 0 0 12 6z"/></svg><span><strong>Ask anything</strong></span></div>
+        {% else %}
+          <div class="ph-glass ph-map">
+            <svg class="ph-streets" viewBox="0 0 200 140" preserveAspectRatio="none"><path d="M0 40 H200 M0 95 H200 M55 0 V140 M140 0 V140 M0 140 L200 0"/></svg>
+            <span class="ph-pin"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
+            <span class="ph-pulse"></span>
+          </div>
+          <div class="hs-chip ph-chip-a"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span><strong>Call</strong></span></div>
+          <div class="hs-chip ph-chip-b"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg><span><strong>Email</strong></span></div>
+          <div class="hs-chip ph-chip-c"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg><span><strong>Video</strong></span></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{# Closing call to action, the same on every public page #}
+{% macro cta_band(title='Have questions about your coverage?', text='Book in under two minutes: in person, by phone or by video.') -%}
+<section class="cta-band">
+  <div class="container cta-inner" data-reveal>
+    <div><h2>{{ title }}</h2><p>{{ text }}</p></div>
+    <div class="cta-actions">
+      <a class="btn btn-accent btn-lg" href="{{ url_for('public.book') }}">Book a consultation</a>
+      {% if site.contact_phone %}<a class="btn btn-ghost-light btn-lg" href="tel:{{ site.contact_phone }}">Call {{ site.contact_phone }}</a>{% endif %}
+    </div>
+  </div>
+</section>
+{%- endmacro %}
