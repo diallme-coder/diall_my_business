@@ -261,7 +261,7 @@ DEFAULT_HOURS = {
 }
 
 DEFAULT_SETTINGS = {
-    "agency_name": "Harbor Health Insurance Brokers",
+    "agency_name": "B2bhealth Insurance Brokers",
     "tagline": "Clear answers. Honest help. No pressure.",
     "logo": "",
     "theme": "corporate_blue",
@@ -522,6 +522,7 @@ CONTENT_FIXES = [
 
 # Old default setting values replaced only if the admin never changed them.
 SETTING_FIXES = [
+    ("agency_name", "Harbor Health Insurance Brokers", "B2bhealth Insurance Brokers"),
     ("tagline", "Clear answers. The right coverage. No pressure.", "Clear answers. Honest help. No pressure."),
     ("footer_text", "We are an independent brokerage. Our help is free to you; we are paid by the insurance carriers.",
      "We are an independent insurance agency. Our help is free to you; we are paid by the insurance company when you enroll."),
@@ -540,7 +541,12 @@ def migrate(conn):
         if row and old in row[0]:
             conn.execute("UPDATE pages SET content=? WHERE slug=?", (row[0].replace(old, new), slug))
     for key, old, new in SETTING_FIXES:
-        conn.execute("UPDATE settings SET value=? WHERE key=? AND value=?", (json.dumps(new), key, json.dumps(old)))
+        cur = conn.execute("UPDATE settings SET value=? WHERE key=? AND value=?", (json.dumps(new), key, json.dumps(old)))
+        if cur.rowcount and key in ("agency_name", "tagline", "footer_text"):
+            # public text changed: the compliance contact should review it again
+            conn.execute("INSERT INTO marketing_reviews(item, needs_review, changed_at, changed_by) VALUES ('branding', 1, ?, 'system')"
+                         " ON CONFLICT(item) DO UPDATE SET needs_review=1, changed_at=excluded.changed_at, changed_by='system'",
+                         (utcnow_str(),))
 
 
 def init_db(app):

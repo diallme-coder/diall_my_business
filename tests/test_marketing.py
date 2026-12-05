@@ -104,3 +104,22 @@ def test_old_tagline_is_updated_only_if_never_changed(tmp_path):
     c = create_app(dict(base)).test_client()
     page = c.get("/").data.decode()
     assert "Honest help" in page and "The right coverage" not in page and "Our own footer" in page
+
+
+def test_old_default_company_name_becomes_b2bhealth(tmp_path):
+    import json, sqlite3
+    from broker import create_app
+    base = {"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "t", "ENABLE_SCHEDULER": False}
+    c = create_app(dict(base)).test_client()
+    assert b"B2bhealth Insurance Brokers" in c.get("/").data and b"Harbor" not in c.get("/").data
+    conn = sqlite3.connect(tmp_path / "broker.db")
+    conn.execute("UPDATE settings SET value=? WHERE key='agency_name'", (json.dumps("Harbor Health Insurance Brokers"),))
+    conn.commit(); conn.close()
+    c = create_app(dict(base)).test_client()
+    page = c.get("/").data
+    assert b"B2bhealth Insurance Brokers" in page and b"Harbor" not in page
+    conn = sqlite3.connect(tmp_path / "broker.db")
+    assert conn.execute("SELECT needs_review FROM marketing_reviews WHERE item='branding'").fetchone()[0] == 1
+    conn.execute("UPDATE settings SET value=? WHERE key='agency_name'", (json.dumps("My Own Agency"),))
+    conn.commit(); conn.close()
+    assert b"My Own Agency" in create_app(dict(base)).test_client().get("/").data      # a custom name is kept
