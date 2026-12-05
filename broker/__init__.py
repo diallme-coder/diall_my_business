@@ -2,7 +2,7 @@
 import os
 
 import click
-from flask import Flask, abort, g, render_template, request, send_from_directory
+from flask import Flask, abort, flash, g, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Config
@@ -39,6 +39,16 @@ def create_app(overrides=None):
         if request.endpoint == "backups.import_backup":   # backup files can be large
             request.max_content_length = app.config["BACKUP_MAX_UPLOAD_MB"] * 1024 * 1024
         security.load_current_user()
+        if g.get("idle_timeout"):
+            msg = f"You were signed out after {g.idle_timeout} minutes of inactivity. Please sign in again."
+            if request.endpoint in security.BACKGROUND_ENDPOINTS or request.accept_mimetypes.best == "application/json" \
+                    or request.endpoint == "auth.keep_alive":
+                return {"signed_out": True, "message": msg}, 401
+            if request.endpoint != "auth.login":
+                flash(msg, "warning")
+                nxt = request.full_path.rstrip("?") if request.method == "GET" else None
+                return redirect(url_for("auth.login", next=nxt))
+            flash(msg, "warning")
         security.check_csrf()
         return security.enforce_route_policy()
 
@@ -88,6 +98,7 @@ def create_app(overrides=None):
         medicare_disclaimer=core.medicare_disclaimer, NON_AFFILIATION_TEXT=core.NON_AFFILIATION_TEXT,
         CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT, ENROLLMENT_STATUSES=core.ENROLLMENT_STATUSES,
         portal_palette=core.portal_palette, PORTAL_SCHEMES=core.PORTAL_SCHEMES,
+        idle_seconds_left=security.idle_seconds_left, idle_minutes=security.idle_minutes,
         offered_plans=core.offered_plans, carrier_disclosure=core.carrier_disclosure, plan_name=core.plan_name,
         booking_topics=core.booking_topics, is_medicare_topic=core.is_medicare_topic, medicare_plan_names=core.medicare_plan_names,
         PLAN_CATALOG=core.PLAN_CATALOG, PLAN_GROUPS=core.PLAN_GROUPS, NYSOH_CONTACT=core.NYSOH_CONTACT,

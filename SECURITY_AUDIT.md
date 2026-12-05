@@ -163,3 +163,7 @@ Reviewed and accepted: registration and guest booking reveal whether an email al
 python -m pytest -q        # 59 tests; tests/test_security.py covers everything above
 ```
 `test_staff_and_admin_areas_reject_visitors_and_customers` and `test_staff_permissions_enforced_per_route` request **every** `/staff/` and `/admin/` route automatically, so new routes are covered without writing new tests.
+
+
+## Update: inactivity timeout (Dec 2026)
+Sessions now end after inactivity: 30 minutes for customers and staff, 60 minutes for administrators (configurable). Enforced on the server for every request; background polling does not extend a session; a POST after timeout redirects to sign-in instead of saving; timeouts are audited. The page warns 2 minutes before and keeps the session alive while the person is actually typing, clicking or scrolling.

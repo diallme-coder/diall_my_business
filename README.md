@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 132 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 139 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -158,6 +158,18 @@ Set `MAIL_MODE=smtp` and the SMTP settings. Examples:
 **Any Linux server:** run `gunicorn wsgi:app` behind Nginx with HTTPS. Set `PROXY_COUNT=1`, `SESSION_COOKIE_SECURE=1` and `DATA_DIR` to a backed-up folder.
 
 **Reminders:** the scheduler runs inside the web process every 5 minutes, and duplicate sends are prevented. If you prefer cron, set `ENABLE_SCHEDULER=0` and run `flask --app wsgi send-reminders` every 10 minutes.
+
+## Automatic sign-out after inactivity
+| Role | Signed out after |
+|---|---|
+| Customer | 30 minutes without activity |
+| Broker / staff | 30 minutes |
+| Administrator | 60 minutes |
+
+- The server enforces the limit on every request, so a forgotten tab or a closed laptop can't be reused. Background updates (the live counts) do not count as activity.
+- Two minutes before the limit, the page shows **"Are you still there?"** with a countdown, **Stay signed in** and **Sign out now**. Typing, clicking or scrolling counts as activity and keeps the session alive (also across open tabs), so nobody is signed out while writing a long note.
+- After a timeout, the person sees "You were signed out after N minutes of inactivity" and returns to the same page after signing in. Each timeout is recorded in the audit log.
+- Change the limits with the environment variables `IDLE_MINUTES_CUSTOMER`, `IDLE_MINUTES_STAFF` and `IDLE_MINUTES_ADMIN`. Sessions still end after `SESSION_HOURS` (default 8) no matter what.
 
 ## Security notes
 - Passwords are hashed with scrypt. Login locks after 5 failed attempts, every form has CSRF protection, and changing a password or disabling an account ends all open sessions.

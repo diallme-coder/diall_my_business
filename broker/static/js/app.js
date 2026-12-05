@@ -321,6 +321,71 @@
     render();
   });
 
+  // Inactivity sign-out (customers and staff 30 min, admins 60 min). The server enforces the limit;
+  // this shows a warning 2 minutes before, keeps the session alive while the person is active, and
+  // shares activity between open tabs.
+  var idle = $("[data-idle-config]");
+  if (idle && window.fetch) {
+    var total = parseInt(idle.getAttribute("data-total"), 10) * 1000;
+    var KEY = "portal-server-seen", WARN = 120000, PING_EVERY = 60000;
+    var dialog = $("[data-idle-dialog]"), countdown = $("[data-idle-countdown]");
+    var logoutForm = $("[data-idle-logout]");
+    var csrfInput = $("input[name=csrf_token]", logoutForm);
+    var store = {
+      get: function () { try { return parseInt(localStorage.getItem(KEY) || "0", 10); } catch (e) { return 0; } },
+      set: function (v) { try { localStorage.setItem(KEY, String(v)); } catch (e) { /* this tab only */ } }
+    };
+    var localSeen = Date.now() - (total - parseInt(idle.getAttribute("data-left"), 10) * 1000);
+    store.set(Math.max(store.get(), localSeen));
+    var lastSeen = function () { return Math.max(store.get(), localSeen); };
+    var pinging = false, ended = false;
+    var signOut = function () {
+      if (ended) return; ended = true;
+      logoutForm.submit();
+    };
+    var ping = function () {
+      if (pinging || ended) return; pinging = true;
+      fetch(idle.getAttribute("data-keepalive-url"), {
+        method: "POST", credentials: "same-origin",
+        headers: { "X-CSRF-Token": csrfInput ? csrfInput.value : "", "Accept": "application/json" }
+      }).then(function (r) {
+        pinging = false;
+        if (r.status === 401) { ended = true; window.location = idle.getAttribute("data-login-url"); return; }
+        if (r.ok) { localSeen = Date.now(); store.set(localSeen); hide(); }
+      }).catch(function () { pinging = false; });
+    };
+    var show = function () {
+      if (!dialog.hidden) return;
+      dialog.hidden = false;
+      var stay = $("[data-idle-stay]", dialog); if (stay) stay.focus();
+    };
+    var hide = function () { dialog.hidden = true; };
+    var onActivity = function () {
+      if (ended || !dialog.hidden) return;          // while the warning is open, only its buttons count
+      if (Date.now() - lastSeen() > PING_EVERY) ping();
+    };
+    ["keydown", "mousedown", "touchstart", "scroll", "wheel"].forEach(function (ev) {
+      document.addEventListener(ev, onActivity, { passive: true, capture: true });
+    });
+    $("[data-idle-stay]", dialog).addEventListener("click", ping);
+    $("[data-idle-signout]", dialog).addEventListener("click", signOut);
+    dialog.addEventListener("keydown", function (e) { if (e.key === "Escape") ping(); });
+    var tick = function () {
+      if (ended) return;
+      var left = lastSeen() + total - Date.now();
+      if (left <= 0) { signOut(); return; }
+      if (left <= WARN) {
+        show();
+        var s = Math.ceil(left / 1000);
+        countdown.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+      } else if (!dialog.hidden) {
+        hide();                                      // another tab kept the session alive
+      }
+    };
+    setInterval(tick, 1000);
+    window.addEventListener("storage", function (e) { if (e.key === KEY) tick(); });
+  }
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {

@@ -594,3 +594,11 @@ body.density-compact .appt-list li a { padding-top: .45rem; padding-bottom: .45r
 .issue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
 .issue-list li { padding-left: .6rem; border-left: 3px solid var(--warning); }
 .issue-list .issue-high { border-left-color: var(--danger); }
+
+/* Inactivity warning */
+.idle-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(10, 15, 30, .55); display: grid; place-items: center; padding: 1rem; }
+.idle-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+  max-width: 420px; width: 100%; padding: 1.5rem; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.idle-dialog h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+.idle-dialog strong { font-variant-numeric: tabular-nums; }
+.idle-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }

@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_te
 from ..core import audit, full_name
 from ..db import execute, query, utcnow_str
 from ..emails import base_values, send_template
-from ..security import (consume_token, create_token, end_pending_tokens, get_user, hash_password, home_for,
+from ..security import (consume_token, create_token, end_pending_tokens, get_user, hash_password, home_for, idle_minutes,
                         login_locked, too_many,
                         login_required, login_user, public, logout_user, password_problems, peek_token, safe_next,
                         verify_password)
@@ -116,11 +116,28 @@ def login():
 @bp.route("/logout", methods=["POST"])
 @public
 def logout():
+    if request.form.get("reason") == "timeout" and g.user:
+        # The page's inactivity timer ran out (the server enforces the same limit on its own).
+        minutes = idle_minutes(g.user)
+        audit("session_timeout", "auth", f"Signed out after {minutes} minutes of inactivity")
+        logout_user()
+        flash(f"You were signed out after {minutes} minutes of inactivity. Please sign in again.", "warning")
+        return redirect(url_for("auth.login", next=safe_next(request.form.get("next")) or None))
     if g.user:
         audit("logout", "auth", "Signed out")
     logout_user()
     flash("You have been signed out.", "info")
     return redirect(url_for("public.home"))
+
+
+@bp.route("/account/keep-alive", methods=["POST"])
+@login_required
+def keep_alive():
+    """The person is active on an open page: keep the session alive (the request itself does that)."""
+    from ..security import idle_seconds_left
+    resp = jsonify({"seconds_left": idle_seconds_left()})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/forgot-password", methods=["GET", "POST"])

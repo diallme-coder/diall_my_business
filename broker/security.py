@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -68,6 +69,7 @@ def login_user(user):
     session.permanent = True
     session["uid"] = user["id"]
     session["sv"] = user["session_version"]
+    session["seen"] = int(time.time())
     session["csrf"] = secrets.token_urlsafe(32)
     execute("UPDATE users SET last_login_at = ? WHERE id = ?", (utcnow_str(), user["id"]))
 
@@ -86,7 +88,37 @@ def load_current_user():
     if not user or not user["is_active"] or user["session_version"] != session.get("sv"):
         session.clear()
         return
+    # Inactivity sign-out: 30 minutes for customers and staff, 60 for admins (configurable).
+    now = int(time.time())
+    limit = idle_minutes(user) * 60
+    seen = session.get("seen") or now
+    if now - seen > limit:
+        from .core import audit
+        g.user = user
+        audit("session_timeout", "auth", f"Signed out after {idle_minutes(user)} minutes of inactivity")
+        g.user = None
+        session.clear()
+        g.idle_timeout = idle_minutes(user)
+        return
+    # Background polling (live counts) must not keep an unattended session alive.
+    if request.endpoint not in BACKGROUND_ENDPOINTS and now - seen >= 15:
+        session["seen"] = now
     g.user = user
+
+
+BACKGROUND_ENDPOINTS = {"auth.live", "static", "media"}
+
+
+def idle_minutes(user):
+    limits = current_app.config.get("IDLE_MINUTES") or {}
+    return int(limits.get(user["role"], 30))
+
+
+def idle_seconds_left():
+    """Seconds before the current user is signed out for inactivity (for the page countdown)."""
+    if not g.get("user"):
+        return 0
+    return max(0, idle_minutes(g.user) * 60 - (int(time.time()) - (session.get("seen") or int(time.time()))))
 
 
 def home_for(user):

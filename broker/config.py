@@ -34,6 +34,12 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", False)
     PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.environ.get("SESSION_HOURS", "8")))
+    # Sign people out after this many minutes without activity (by role)
+    IDLE_MINUTES = {
+        "customer": int(os.environ.get("IDLE_MINUTES_CUSTOMER", "30")),
+        "staff": int(os.environ.get("IDLE_MINUTES_STAFF", "30")),
+        "admin": int(os.environ.get("IDLE_MINUTES_ADMIN", "60")),
+    }
 
     # Public URL used in emails and OAuth redirects, e.g. https://portal.myagency.com
     # On Render, RENDER_EXTERNAL_URL is provided automatically.

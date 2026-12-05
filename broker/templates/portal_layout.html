@@ -102,5 +102,20 @@
   </div>
 </div>
 <div class="sidebar-backdrop" data-sidebar-backdrop></div>
+<div data-idle-config data-total="{{ idle_minutes(current_user) * 60 }}" data-left="{{ idle_seconds_left() }}"
+     data-keepalive-url="{{ url_for('auth.keep_alive') }}" data-login-url="{{ url_for('auth.login') }}" hidden></div>
+<form method="post" action="{{ url_for('auth.logout') }}" data-idle-logout hidden>{{ csrf() }}
+  <input type="hidden" name="reason" value="timeout"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') if request.method == 'GET' else '' }}"></form>
+<div class="idle-backdrop" data-idle-dialog hidden>
+  <div class="idle-dialog" role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-text">
+    <h2 id="idle-title">Are you still there?</h2>
+    <p id="idle-text">For your security, you'll be signed out in <strong data-idle-countdown aria-live="polite">2:00</strong>
+      because you haven't been active for a while.</p>
+    <div class="idle-actions">
+      <button type="button" class="btn btn-primary" data-idle-stay>Stay signed in</button>
+      <button type="button" class="btn btn-light" data-idle-signout>Sign out now</button>
+    </div>
+  </div>
+</div>
 <div data-live-config data-url="{{ url_for('auth.live') }}" data-pending-url="{{ url_for('staff.appointments', status='pending', scope='all') if current_user.role != 'customer' and has_perm('appointments') else '' }}" hidden></div>
 {% endblock %}
