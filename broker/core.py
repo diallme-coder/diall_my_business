@@ -53,6 +53,142 @@ THEMES = {
 
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
+# ---------------------------------------------------------------------------
+# Dashboard (portal) colour schemes, from "Best Admin Dashboard Color Schemes"
+# (adminlte.io). Light and dark values per scheme; status colours stay semantic.
+# ---------------------------------------------------------------------------
+_DARK_BASE = {"page": "#121212", "card": "#1e1e1e", "raised": "#2d2d2d", "text": "#e1e1e1", "muted": "#8b949e",
+              "border": "#30363d", "sidebar": "#0d1117", "side_text": "#c9d1d9", "side_muted": "#8b949e"}
+PORTAL_SCHEMES = {
+    "adminlte": {
+        "name": "AdminLTE", "note": "Dark sidebar, light content",
+        "light": {"sidebar": "#343a40", "side_text": "#d7dce1", "side_muted": "#9aa3ab", "page": "#f8f9fa",
+                  "card": "#ffffff", "border": "#dee2e6", "text": "#212529", "muted": "#6c757d",
+                  "primary": "#0d6efd", "success": "#198754", "warning": "#ffc107", "danger": "#dc3545",
+                  "info": "#0dcaf0"},
+        "dark": {"page": "#212529", "card": "#343a40", "raised": "#3d444b", "text": "#dee2e6", "border": "#495057",
+                 "sidebar": "#1b1f23", "primary": "#6ea8fe"},
+    },
+    "coreui": {
+        "name": "CoreUI", "note": "Deep navy sidebar, indigo accent",
+        "light": {"sidebar": "#212631", "side_text": "#d5d9e2", "side_muted": "#8a93a2", "page": "#f3f4f7",
+                  "card": "#ffffff", "border": "#dbdfe6", "text": "#212631", "muted": "#6b7385",
+                  "primary": "#5856d6", "success": "#1b9e3e", "warning": "#f9b115", "danger": "#e55353",
+                  "info": "#3399ff"},
+        "dark": {"page": "#212631", "card": "#2a303d", "raised": "#323a49", "border": "#323a49",
+                 "sidebar": "#1a1f29", "primary": "#8f8de6"},
+    },
+    "tabler": {
+        "name": "Tabler", "note": "Clean white sidebar with hairline border",
+        "light": {"sidebar": "#ffffff", "side_text": "#1f2937", "side_muted": "#6b7280", "side_border": "#e5e7eb",
+                  "page": "#f9fafb", "card": "#ffffff", "border": "#e5e7eb", "text": "#1f2937", "muted": "#6b7280",
+                  "primary": "#066fd1", "success": "#2fb344", "warning": "#f59f00", "danger": "#d63939",
+                  "info": "#4299e1"},
+        "dark": {"page": "#111827", "card": "#1f2937", "raised": "#273244", "border": "#374151",
+                 "sidebar": "#111827", "side_border": "#1f2937", "primary": "#4299e1"},
+    },
+    "adminator": {
+        "name": "Adminator", "note": "White sidebar, bright blue, soft tints",
+        "light": {"sidebar": "#ffffff", "side_text": "#1e293b", "side_muted": "#64748b", "side_border": "#e4e8ef",
+                  "page": "#f0f4f8", "card": "#ffffff", "border": "#e4e8ef", "text": "#1e293b", "muted": "#64748b",
+                  "primary": "#2563eb", "success": "#10b981", "warning": "#f59e0b", "danger": "#ef4444",
+                  "info": "#0ea5e9"},
+        "dark": {"page": "#0b1120", "card": "#141b2d", "raised": "#1c2538", "border": "#24304a",
+                 "sidebar": "#0b1120", "side_border": "#141b2d", "primary": "#60a5fa"},
+    },
+    "antpro": {
+        "name": "Ant Design Pro", "note": "Midnight-blue sider, vivid blue",
+        "light": {"sidebar": "#001529", "side_text": "#d9e1ea", "side_muted": "#8496ab", "page": "#f5f5f5",
+                  "card": "#ffffff", "border": "#d9d9d9", "text": "#1f1f1f", "muted": "#6b6b6b",
+                  "primary": "#1677ff", "success": "#52c41a", "warning": "#faad14", "danger": "#ff4d4f",
+                  "info": "#1677ff"},
+        "dark": {"page": "#141414", "card": "#1f1f1f", "raised": "#2a2a2a", "border": "#303030",
+                 "sidebar": "#000c17", "primary": "#4096ff"},
+    },
+    "gentelella": {
+        "name": "Gentelella", "note": "Slate sidebar, teal accent",
+        "light": {"sidebar": "#1a2332", "side_text": "#d3dbe4", "side_muted": "#7b8fa3", "page": "#f5f7fb",
+                  "card": "#ffffff", "border": "#e6e7eb", "text": "#1f2a37", "muted": "#66788a",
+                  "primary": "#1abb9c", "success": "#2fb344", "warning": "#f59f00", "danger": "#d63939",
+                  "info": "#4299e1"},
+        "dark": {"page": "#0f1623", "card": "#1a2332", "raised": "#222d40", "border": "#2a364a",
+                 "sidebar": "#0b111b", "primary": "#2fd3b3"},
+    },
+    "haze": {
+        "name": "Haze", "note": "Charcoal sidebar, emerald accent",
+        "light": {"sidebar": "#1c252e", "side_text": "#dfe3e8", "side_muted": "#919eab", "page": "#f9fafb",
+                  "card": "#ffffff", "border": "#e5e8eb", "text": "#1c252e", "muted": "#637381",
+                  "primary": "#00986a", "success": "#22a06b", "warning": "#f59f00", "danger": "#d63939",
+                  "info": "#0ea5e9"},
+        "dark": {"page": "#141a21", "card": "#1c252e", "raised": "#252f3a", "border": "#2e3a46",
+                 "sidebar": "#10161c", "primary": "#00ae7f"},
+    },
+}
+DEFAULT_PORTAL_SCHEME = "adminlte"
+
+
+def _lighten(hex_color, amount=0.08):
+    r, gr, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(int(c + (255 - c) * amount) for c in (r, gr, b))
+
+
+def _luminance(hex_color):
+    def chan(v):
+        v = v / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g_, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * chan(r) + 0.7152 * chan(g_) + 0.0722 * chan(b)
+
+
+def contrast(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def readable_solid(color, text="#ffffff", target=4.5):
+    """Darken (light mode) a colour until `text` on it reaches WCAG AA (4.5:1). Keeps the hue."""
+    c = color
+    for _ in range(40):
+        if contrast(c, text) >= target:
+            return c
+        c = _darken(c, 0.94)
+    return c
+
+
+def portal_palette(settings, mode="light"):
+    """Resolved colour tokens for the staff/customer portal in light or dark mode."""
+    key = settings.get("portal_scheme") or DEFAULT_PORTAL_SCHEME
+    if key == "brand":   # follow the public website theme
+        t = theme_vars(settings)
+        light = {"sidebar": "#121a2e", "side_text": "#cfd6e4", "side_muted": "#7d89a3", "page": t["bg"],
+                 "card": t["surface"], "border": t["border"], "text": t["text"], "muted": t["muted"],
+                 "primary": t["primary"], "success": "#198754", "warning": "#ffc107", "danger": "#dc3545",
+                 "info": "#0dcaf0"}
+        scheme = {"light": light, "dark": {"primary": t["accent"] if HEX_RE.match(t["accent"]) else "#6ea8fe"}}
+    else:
+        scheme = PORTAL_SCHEMES.get(key, PORTAL_SCHEMES[DEFAULT_PORTAL_SCHEME])
+    p = dict(scheme["light"])
+    p.setdefault("side_border", p["sidebar"])
+    p["raised"] = p.get("raised", "#f1f3f5")
+    if mode == "dark":
+        p.update(_DARK_BASE)
+        p.update(scheme.get("dark", {}))
+        p.setdefault("side_border", p["sidebar"])
+        p["side_text"], p["side_muted"] = _DARK_BASE["side_text"], _DARK_BASE["side_muted"]
+        # Dark mode: buttons keep white text only when it stays readable, otherwise dark text.
+        p["on_primary"] = "#ffffff" if contrast(p["primary"], "#ffffff") >= 4.5 else "#0b1220"
+        p["primary_solid"] = p["primary"]
+        for _ in range(20):   # keep secondary text readable (WCAG AA 4.5:1) on dark cards
+            if contrast(p["muted"], p["card"]) >= 4.5:
+                break
+            p["muted"] = _lighten(p["muted"])
+    else:
+        p["primary_solid"] = readable_solid(p["primary"])
+        p["on_primary"] = "#ffffff"
+    p["side_active_text"] = "#ffffff" if contrast(p["primary_solid"], "#ffffff") >= 4.5 else "#0b1220"
+    p["light_sidebar"] = _luminance(p["sidebar"]) > 0.5
+    return p
+
 
 def _darken(hex_color, factor=0.78):
     r, gr, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))

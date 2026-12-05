@@ -5,7 +5,34 @@
 <form method="post" enctype="multipart/form-data" class="form">
   {{ csrf() }}
   <section class="panel">
-    <h2>Theme</h2>
+    <h2>Dashboard colour scheme</h2>
+    <p class="muted">The look of the staff, admin and customer portal. Everyone can also switch light/dark mode with the
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg> button at the top of the page.</p>
+    <div class="scheme-grid">
+      {% set current = site.portal_scheme or 'adminlte' %}
+      {% for key in (schemes.keys()|list) + ['brand'] %}
+        {% set c = portal_palette(dict(site, portal_scheme=key), 'light') %}
+        <label class="scheme-card">
+          <input type="radio" name="portal_scheme" value="{{ key }}" {% if current == key %}checked{% endif %}>
+          <span class="scheme-preview" style="background:{{ c.page }}">
+            <span class="sp-side" style="background:{{ c.sidebar }};{% if c.light_sidebar %}border-right:1px solid {{ c.side_border }}{% endif %}">
+              <i style="background:{{ c.side_muted }}"></i><i class="on" style="background:{{ c.primary_solid }}"></i><i style="background:{{ c.side_muted }}"></i><i style="background:{{ c.side_muted }}"></i>
+            </span>
+            <span class="sp-main">
+              <span class="sp-card" style="background:{{ c.card }};border-color:{{ c.border }}"><b style="background:{{ c.text }};opacity:.7"></b><s style="background:{{ c.success }}"></s></span>
+              <span class="sp-card" style="background:{{ c.card }};border-color:{{ c.border }}"><b style="background:{{ c.muted }};opacity:.6"></b><s style="background:{{ c.warning }}"></s></span>
+              <span class="sp-card" style="background:{{ c.primary_solid }};border:0;width:55%"></span>
+            </span>
+          </span>
+          <span class="scheme-name">{{ schemes[key].name if key in schemes else 'Match website colours' }}</span>
+          <span class="scheme-note">{{ schemes[key].note if key in schemes else 'Uses your website theme above' }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Website theme</h2>
     <p class="muted">Pick a ready-made look. You can fine-tune the main colors below.</p>
     <div class="theme-grid">
       {% for key, t in themes.items() %}

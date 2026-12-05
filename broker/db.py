@@ -276,6 +276,8 @@ DEFAULT_SETTINGS = {
     "tpmo_org_count": "",
     "tpmo_plan_count": "",
     "tpmo_sells_all": False,
+    # Staff / customer portal colour scheme (see core.PORTAL_SCHEMES)
+    "portal_scheme": "adminlte",
     # Backups
     "backup_schedule_enabled": True,
     "backup_time": "02:00",

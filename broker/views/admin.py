@@ -11,8 +11,8 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 from werkzeug.utils import secure_filename
 
-from ..core import (DEFAULT_STAFF_PERMISSIONS, HEX_RE, PERMISSIONS, THEMES, agency_tz, audit, full_name,
-                    get_page, get_settings, save_settings)
+from ..core import (DEFAULT_STAFF_PERMISSIONS, HEX_RE, PERMISSIONS, PORTAL_SCHEMES, THEMES, agency_tz, audit,
+                    full_name, get_page, get_settings, save_settings)
 from ..db import DEFAULT_HOURS, execute, query, scalar, utcnow_str
 from ..security import (generate_temp_password, get_user, hash_password, password_problems, perm_required,
                         role_required)
@@ -391,14 +391,21 @@ def branding():
         if not values["agency_name"]:
             flash("Agency name is required.", "error")
             return redirect(url_for("admin.branding"))
+        scheme = f.get("portal_scheme", "")
+        values["portal_scheme"] = scheme if (scheme in PORTAL_SCHEMES or scheme == "brand") else get_settings().get(
+            "portal_scheme", "adminlte")
         before = get_settings().get("theme")
+        before_scheme = get_settings().get("portal_scheme")
         save_settings(values)
+        if before_scheme != values["portal_scheme"]:
+            label = PORTAL_SCHEMES.get(values["portal_scheme"], {}).get("name", "Match website colours")
+            audit("dashboard_scheme_changed", "cms", f"Dashboard colour scheme changed to {label}")
         audit("branding_updated", "cms", "Updated logo, colors, text or contact information")
         if before != values["theme"]:
             audit("theme_changed", "cms", f"Theme changed to {THEMES[values['theme']]['name']}")
         flash("Website appearance and contact information saved.", "success")
         return redirect(url_for("admin.branding"))
-    return render_template("admin/branding.html", themes=THEMES)
+    return render_template("admin/branding.html", themes=THEMES, schemes=PORTAL_SCHEMES)
 
 
 # ---------------------------------------------------------------------------

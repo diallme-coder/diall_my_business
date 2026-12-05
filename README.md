@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 80 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 99 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -76,6 +76,13 @@ Every sign-in (including failed ones), appointment change, user or permission ch
 
 ### Website CMS & themes
 Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Logo, colors & themes** you can upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
+
+### Dashboard colour schemes & dark mode
+The staff, admin and customer portal has its own look, separate from the public website. Under **Logo, colors & themes → Dashboard colour scheme** an admin picks one of 7 admin-dashboard palettes (AdminLTE (default), CoreUI, Tabler, Adminator, Ant Design Pro, Gentelella, Haze), or *Match website colours*. Every user can switch **light / dark mode** with the moon/sun button in the top bar; the choice is remembered on that device, and the device's own dark-mode setting is used until they choose.
+
+- Status colours keep their meaning in every scheme: green = confirmed/enrolled, amber = pending/processing, red = cancelled/rejected, blue = completed. Each badge also has a text label.
+- Contrast is checked in code (`portal_palette` in `broker/core.py`): body text, secondary text, sidebar links and primary buttons meet WCAG AA (4.5:1) in every scheme and mode. Primary colours that are too light for white button text are darkened for buttons automatically.
+- Dark mode uses dark grey surfaces (not pure black), borders instead of shadows, and lighter accent colours.
 
 ### Permissions
 Administrators have everything. Each staff account gets any of these permissions: manage own and unassigned appointments, see and manage **all** brokers' appointments (for office managers), view customers, view documents, email customers, manage customer accounts, edit the website and view the audit log. A broker without the "all appointments" permission only sees appointments assigned to them, plus new unassigned requests, and can only assign appointments to themselves.

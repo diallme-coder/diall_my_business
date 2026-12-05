@@ -173,6 +173,23 @@
     });
   }
 
+  // Light / dark mode toggle (portal). The choice is remembered on this device.
+  var modeBtn = $("[data-mode-toggle]");
+  if (modeBtn) {
+    var syncLabel = function () {
+      var dark = document.documentElement.getAttribute("data-mode") === "dark";
+      modeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+      modeBtn.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    };
+    syncLabel();
+    modeBtn.addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-mode") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-mode", next);
+      try { localStorage.setItem("portal-mode", next); } catch (e) { /* not saved */ }
+      syncLabel();
+    });
+  }
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {
