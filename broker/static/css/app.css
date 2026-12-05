@@ -372,3 +372,17 @@ pre.code { background: #0f172a; color: #e2e8f0; padding: .8rem; border-radius: 6
 .mini-form input { margin: 0 0 .5rem; }
 .inline-form { display: inline; margin-left: .4rem; }
 @media (max-width: 900px) { .stats-4 { grid-template-columns: 1fr 1fr; } }
+
+/* Enrollment lifecycle */
+.badge-enr-enrolled { background: #dcf5e7; color: #136c40; }
+.badge-enr-processing { background: #fff1cc; color: #8a5a00; }
+.badge-enr-not_enrolled { background: #eceef2; color: #4a5468; }
+.pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.pill { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: .88rem; text-decoration: none !important; }
+.pill:hover { border-color: var(--primary); }
+.pill-count { background: #eef0f4; color: var(--muted); border-radius: 999px; padding: 0 .5rem; font-size: .78rem; min-width: 1.6rem; text-align: center; }
+.pill.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.pill.on .pill-count { background: rgba(255,255,255,.25); color: #fff; }
+.pill-enrolled .pill-count { background: #dcf5e7; color: #136c40; }
+.pill-processing .pill-count { background: #fff1cc; color: #8a5a00; }
+.enrollment-form input[disabled] { opacity: .6; }

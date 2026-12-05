@@ -10,6 +10,7 @@ One `.zip` file:
 | `manifest.json` | When, by whom, which kind, row counts, and a SHA-256 checksum of the database |
 | `database.sqlite` | A consistent snapshot of the whole database, taken with SQLite's online-backup API while the site keeps running |
 | `data.json` | A readable export of every table (passwords, login tokens and calendar tokens left out), useful for moving to another system |
+| `customers.csv` | Customer list for spreadsheets, including `enrollment_status` and `enrolled_at` (formula-safe) |
 | `media/…` | Website images and logo |
 | `documents/…` | Customer documents (optional: "Include customer documents") |
 
@@ -37,7 +38,9 @@ What happens:
 4. Only after the database commits are the documents and images swapped in (folder rename).
 5. The **audit log is never rolled back.** The current history is kept, and the restore itself is logged.
 
-Older backups made before newer columns existed still restore; missing columns get their defaults.
+Older backups made before newer columns existed still restore; missing columns get their defaults (customers from a backup made before enrollment tracking restore as **Not Enrolled**).
+
+Enrollment data is validated before anything changes: an unknown `enrollment_status` or a malformed `enrolled_at` date refuses the restore. An enrollment date on a customer who isn't Enrolled is cleared, to keep the data consistent.
 
 ## API endpoints
 

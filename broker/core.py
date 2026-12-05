@@ -204,6 +204,71 @@ PERMISSIONS = {
 }
 DEFAULT_STAFF_PERMISSIONS = ["appointments", "customers", "documents", "email"]
 
+# Customer enrollment lifecycle
+ENROLLMENT_STATUSES = {"not_enrolled": "Not Enrolled", "processing": "Processing", "enrolled": "Enrolled"}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def valid_enrollment_date(value):
+    """True for a real calendar date written YYYY-MM-DD."""
+    if not value or not DATE_RE.match(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def fmt_plain_date(value):
+    """'2026-12-04' -> 'Dec 4, 2026' (a calendar date, no time zone conversion)."""
+    if not value or not valid_enrollment_date(value[:10]):
+        return ""
+    d = datetime.strptime(value[:10], "%Y-%m-%d")
+    return f"{d.strftime('%b')} {d.day}, {d.year}"
+
+
+def set_enrollment(customer, status, enrolled_at=""):
+    """Change a customer's enrollment stage. Rules:
+    - enrolled: keep the existing date, or use the date given, or today (agency time zone)
+    - processing / not_enrolled: clear the date (the old date stays in the audit log)
+    Returns (changed, message). Raises ValueError for bad input."""
+    if status not in ENROLLMENT_STATUSES:
+        raise ValueError("Choose Not Enrolled, Processing or Enrolled.")
+    enrolled_at = (enrolled_at or "").strip()
+    old_status, old_date = customer["enrollment_status"], customer["enrolled_at"]
+    if status == "enrolled":
+        if enrolled_at:
+            if not valid_enrollment_date(enrolled_at):
+                raise ValueError("Enter the enrollment date as a valid date.")
+            today = datetime.now(timezone.utc).astimezone(agency_tz()).date()
+            picked = datetime.strptime(enrolled_at, "%Y-%m-%d").date()
+            if picked.year < 1990 or picked > today + timedelta(days=366):
+                raise ValueError("The enrollment date must be between 1990 and one year from today.")
+            new_date = enrolled_at
+        else:
+            new_date = old_date or datetime.now(timezone.utc).astimezone(agency_tz()).date().isoformat()
+    else:
+        new_date = None
+    if status == old_status and new_date == old_date:
+        return False, "No changes."
+    execute("UPDATE users SET enrollment_status=?, enrolled_at=? WHERE id=? AND role='customer'",
+            (status, new_date, customer["id"]))
+    parts = [f"{ENROLLMENT_STATUSES.get(old_status, old_status)} → {ENROLLMENT_STATUSES[status]}"
+             if status != old_status else f"still {ENROLLMENT_STATUSES[status]}"]
+    if new_date != old_date:
+        parts.append(f"enrolled date {fmt_plain_date(old_date) or 'none'} → {fmt_plain_date(new_date) or 'cleared'}")
+    audit("enrollment_status_changed", "customer",
+          f"{full_name(customer)} (customer #{customer['id']}): " + "; ".join(parts))
+    return True, "Enrollment updated: " + "; ".join(parts) + "."
+
+
+def csv_safe(value):
+    """Stop spreadsheet apps from running user-typed text as a formula."""
+    value = "" if value is None else str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 # Medicare Scope of Appointment: product types a beneficiary agrees to discuss (CMS marketing rules).
 SOA_PRODUCTS = {
     "ma": "Medicare Advantage plans (Part C), including plans with drug coverage",

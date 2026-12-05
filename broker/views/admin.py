@@ -220,10 +220,7 @@ def audit_log():
                            categories=AUDIT_CATEGORIES)
 
 
-def csv_safe(value):
-    """Stop spreadsheet apps from running user-typed text (e.g. a login email) as a formula."""
-    value = "" if value is None else str(value)
-    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+from ..core import csv_safe  # noqa: E402  (shared with the backup CSV export)
 
 
 @bp.route("/audit/export.csv")

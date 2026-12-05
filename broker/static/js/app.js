@@ -163,6 +163,16 @@
     });
   }
 
+  // Enrollment: the date only applies to "Enrolled"
+  var enrSelect = $("[data-enrollment-status]"), enrDate = $("[data-enrolled-at]");
+  if (enrSelect && enrDate) {
+    enrSelect.addEventListener("change", function () {
+      var enrolled = enrSelect.value === "enrolled";
+      enrDate.disabled = !enrolled;
+      if (!enrolled) enrDate.value = "";
+    });
+  }
+
   // Copy placeholder chips
   $$("[data-copy]").forEach(function (chip) {
     chip.addEventListener("click", function () {

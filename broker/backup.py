@@ -10,7 +10,9 @@ A backup is one .zip file:
 Restoring ("import") happens in ONE database transaction: if anything fails, nothing changes.
 A safety backup of the current data is always taken first.
 """
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -36,7 +38,41 @@ TABLES = ["users", "settings", "pages", "email_templates", "appointments", "toke
 # Left out of the readable data.json (still inside database.sqlite, which is needed to restore logins).
 SECRET_COLUMNS = {"users": {"password_hash"}, "tokens": {"token_hash"},
                   "calendar_connections": {"access_token", "refresh_token"}}
-ALLOWED_ENTRY = re.compile(r"^(manifest\.json|database\.sqlite|data\.json|(documents|media)/[A-Za-z0-9_./-]+)$")
+ALLOWED_ENTRY = re.compile(r"^(manifest\.json|database\.sqlite|data\.json|customers\.csv|(documents|media)/[A-Za-z0-9_./-]+)$")
+ENROLLMENT_VALUES = ("not_enrolled", "processing", "enrolled")
+CUSTOMER_CSV_FIELDS = ["id", "first_name", "last_name", "email", "phone", "preferred_language", "enrollment_status",
+                       "enrolled_at", "is_guest", "email_verified", "is_active", "created_at"]
+
+
+def _customers_csv(users):
+    """Spreadsheet-friendly customer list (with enrollment stage and date) inside each backup."""
+    from .core import csv_safe
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(CUSTOMER_CSV_FIELDS)
+    for u in users:
+        if u.get("role") == "customer":
+            w.writerow([csv_safe(u.get(k, "")) for k in CUSTOMER_CSV_FIELDS])
+    return buf.getvalue()
+
+
+def _validate_enrollment(conn):
+    """Refuse a backup whose enrollment data is invalid (checked on the backup copy before anything changes)."""
+    cols = {r[1] for r in conn.execute("PRAGMA bk.table_info(users)")}
+    if "enrollment_status" not in cols:
+        return   # older backup: customers restore as Not Enrolled
+    marks = ",".join("?" for _ in ENROLLMENT_VALUES)
+    bad = conn.execute(f"SELECT COUNT(*) FROM bk.users WHERE enrollment_status NOT IN ({marks})",
+                       ENROLLMENT_VALUES).fetchone()[0]
+    if bad:
+        raise BackupError(f"The backup has {bad} customer(s) with an unknown enrollment status.")
+    if "enrolled_at" in cols:
+        bad_dates = conn.execute(
+            "SELECT COUNT(*) FROM bk.users WHERE enrolled_at IS NOT NULL AND enrolled_at <> ''"
+            " AND (length(enrolled_at) <> 10 OR date(enrolled_at) IS NULL OR date(enrolled_at) <> enrolled_at)"
+        ).fetchone()[0]
+        if bad_dates:
+            raise BackupError(f"The backup has {bad_dates} customer(s) with an invalid enrollment date.")
 MAX_ENTRIES = 200_000
 
 
@@ -151,6 +187,7 @@ def create_backup(kind="manual", include_documents=True, created_by="system"):
         with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
             zf.write(snap, "database.sqlite")
             zf.writestr("data.json", json.dumps(data, default=str))
+            zf.writestr("customers.csv", _customers_csv(data.get("users", [])))
             folders = [("media", cfg["MEDIA_DIR"])] + ([("documents", cfg["UPLOAD_DIR"])] if include_documents else [])
             for prefix, base in folders:
                 for root, _dirs, fnames in os.walk(base):
@@ -295,6 +332,7 @@ def restore_backup(zip_path, created_by="system", fail_after_table=None):
             try:
                 conn.execute("ATTACH DATABASE ? AS bk", (db_file,))
                 backup_tables = {r[0] for r in conn.execute("SELECT name FROM bk.sqlite_master WHERE type='table'")}
+                _validate_enrollment(conn)
                 keep_audit = conn.execute("SELECT COUNT(*) FROM main.audit_log").fetchone()[0] > 0
                 conn.execute("BEGIN IMMEDIATE")
                 try:
@@ -313,6 +351,9 @@ def restore_backup(zip_path, created_by="system", fail_after_table=None):
                         restored[table] = conn.execute(f"SELECT COUNT(*) FROM main.{table}").fetchone()[0]
                         if fail_after_table == table:
                             raise BackupError("Simulated failure (test)")
+                    conn.execute("UPDATE main.users SET enrolled_at = NULL WHERE enrollment_status <> 'enrolled'"
+                                 " AND enrolled_at IS NOT NULL")
+                    conn.execute("UPDATE main.users SET enrolled_at = NULL WHERE enrolled_at = ''")
                     if not conn.execute("SELECT COUNT(*) FROM main.users WHERE role='admin' AND is_active=1").fetchone()[0]:
                         raise BackupError("The backup has no active administrator; restoring it would lock everyone out.")
                     problems = conn.execute("PRAGMA main.foreign_key_check").fetchall()

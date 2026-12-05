@@ -5,7 +5,7 @@ A web application for a health insurance brokerage. It manages appointments, cus
 | Role | What they can do |
 |---|---|
 | **Customer** | Book **with or without an account**. Guests get a private link by email to view, cancel or send documents, and can create an account later with the same email. Account holders can register, verify email, reset password, edit profile, book consultations (in-person / phone / video), upload documents, see upcoming appointments and history, and get notifications |
-| **Broker / Staff** | Dashboard (today, upcoming, pending requests, customer activity), approve / decline / reschedule / complete appointments, consultation notes, customer files and documents, customer notes, email customers with templates, connect Google or Outlook calendar |
+| **Broker / Staff** | Customer enrollment tracking (Not Enrolled / Processing / Enrolled with enrollment date, filter pills with counts, history in the audit log). Dashboard (today, upcoming, pending requests, customer activity), approve / decline / reschedule / complete appointments, consultation notes, customer files and documents, customer notes, email customers with templates, connect Google or Outlook calendar |
 | **Administrator** | Everything above, plus create staff accounts, manage customers, disable users, reset passwords, assign permissions, audit log, email log, website editor (CMS), logo / colors / 4 themes, email templates, booking hours |
 
 Built with **Python 3.11+, Flask and SQLite**. The only libraries are Flask, gunicorn, tzdata and python-dotenv.
@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 70 end-to-end, security, compliance and backup tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 80 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 

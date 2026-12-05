@@ -2,30 +2,42 @@
 {% from "partials/macros.html" import empty %}
 {% block title %}Customers · {{ site.agency_name }}{% endblock %}
 {% block page_title %}Customers{% endblock %}
+{% macro enrollment_badge(s) %}<span class="badge badge-enr-{{ s }}">{{ ENROLLMENT_STATUSES.get(s, s) }}</span>{% endmacro %}
 {% block content %}
 <div class="panel">
+  <nav class="pills" aria-label="Filter by enrollment">
+    {% for key, label in [('', 'All'), ('enrolled', 'Enrolled'), ('processing', 'Processing'), ('not_enrolled', 'Not Enrolled')] %}
+      <a class="pill pill-{{ key or 'all' }}{{ ' on' if status == key }}" href="{{ url_for('staff.customers', enrollment=key or None, q=q or None) }}"
+         {% if status == key %}aria-current="page"{% endif %}>{{ label }} <span class="pill-count">{{ counts.get(key or 'all', 0) }}</span></a>
+    {% endfor %}
+  </nav>
   <form class="filters" method="get">
+    {% if status %}<input type="hidden" name="enrollment" value="{{ status }}">{% endif %}
     <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" autofocus>
     <button class="btn btn-light" type="submit">Search</button>
     <span class="muted small">{{ rows|length }} customer{{ '' if rows|length == 1 else 's' }}</span>
   </form>
   {% if rows %}
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Enrolled since</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for c in rows %}
           <tr>
-            <td><strong>{{ c.first_name }} {{ c.last_name }}</strong><div class="small muted">Since {{ c.created_at|short_date }}</div></td>
+            <td><strong>{{ c.first_name }} {{ c.last_name }}</strong>
+              <div class="small muted">Since {{ c.created_at|short_date }}
+                {% if c.is_guest %} · <span class="badge badge-guest">Guest</span>{% endif %}
+                {% if not c.is_active %} · <span class="badge badge-cancelled">Disabled</span>{% elif not c.email_verified and not c.is_guest %} · Unverified email{% endif %}</div></td>
             <td>{{ c.email }}<div class="small muted">{{ c.phone }}</div></td>
             <td>{{ c.preferred_language }}</td>
             <td>{{ c.doc_count }}</td>
             <td>{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
-            <td>{% if c.is_guest %}<span class="badge badge-guest">Guest</span>{% elif not c.is_active %}<span class="badge badge-cancelled">Disabled</span>{% elif not c.email_verified %}<span class="badge badge-pending">Unverified</span>{% else %}<span class="badge badge-confirmed">Active</span>{% endif %}</td>
+            <td class="nowrap">{{ c.enrolled_at|plain_date if c.enrollment_status == 'enrolled' and c.enrolled_at else '—' }}</td>
+            <td>{{ enrollment_badge(c.enrollment_status) }}</td>
             <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=c.id) }}">Open</a></td>
           </tr>
         {% endfor %}
       </tbody>
     </table></div>
-  {% else %}{{ empty("No customers found.") }}{% endif %}
+  {% else %}{{ empty("No customers match this filter.") }}{% endif %}
 </div>
 {% endblock %}

@@ -86,11 +86,12 @@ def create_app(overrides=None):
         APPT_TYPES=core.APPT_TYPES, APPT_STATUSES=core.APPT_STATUSES, DOC_CATEGORIES=core.DOC_CATEGORIES,
         PERMISSIONS=core.PERMISSIONS, SOA_PRODUCTS=core.SOA_PRODUCTS, MEDICARE_TOPICS=core.MEDICARE_TOPICS,
         medicare_disclaimer=core.medicare_disclaimer, NON_AFFILIATION_TEXT=core.NON_AFFILIATION_TEXT,
-        CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT,
+        CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT, ENROLLMENT_STATUSES=core.ENROLLMENT_STATUSES,
     )
     app.jinja_env.filters.update(
         md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,
         datetime=core.fmt_datetime, ago=core.time_ago,
+        plain_date=core.fmt_plain_date,
         safe_url=lambda v: v if isinstance(v, str) and v.lower().startswith(("https://", "http://")) else "",
         mon=lambda v: core.to_local(v).strftime("%b") if v else "",
         dom=lambda v: str(core.to_local(v).day) if v else "",

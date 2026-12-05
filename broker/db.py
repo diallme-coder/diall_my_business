@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS users (
     session_version INTEGER NOT NULL DEFAULT 1,
     must_change_password INTEGER NOT NULL DEFAULT 0,
     is_guest INTEGER NOT NULL DEFAULT 0,       -- booked without creating an account
+    enrollment_status TEXT NOT NULL DEFAULT 'not_enrolled',   -- not_enrolled | processing | enrolled
+    enrolled_at TEXT,                          -- date (YYYY-MM-DD) the customer became enrolled
     created_at TEXT NOT NULL,
     last_login_at TEXT
 );
@@ -413,9 +415,12 @@ COLUMN_MIGRATIONS = [
     ("appointments", "soa_products", "TEXT NOT NULL DEFAULT ''"),   # Medicare Scope of Appointment
     ("appointments", "soa_agreed_at", "TEXT"),
     ("appointments", "contact_consent", "TEXT NOT NULL DEFAULT ''"),
+    ("users", "enrollment_status", "TEXT NOT NULL DEFAULT 'not_enrolled'"),
+    ("users", "enrolled_at", "TEXT"),
 ]
 POST_MIGRATION_SQL = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_appt_manage_token ON appointments(manage_token)",
+    "CREATE INDEX IF NOT EXISTS ix_users_enrollment ON users(role, enrollment_status)",
 ]
 
 

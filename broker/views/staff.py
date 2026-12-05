@@ -6,8 +6,8 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from .. import appointments as svc
 from .. import calendar_sync
-from ..core import (APPT_STATUSES, DOC_CATEGORIES, SOA_PRODUCTS, agency_tz, audit, compliance_warnings, full_name,
-                    notify, to_db)
+from ..core import (APPT_STATUSES, DOC_CATEGORIES, ENROLLMENT_STATUSES, SOA_PRODUCTS, agency_tz, audit,
+                    compliance_warnings, full_name, notify, set_enrollment, to_db)
 from ..db import execute, query, scalar, utcnow_str
 from ..emails import appointment_values, base_values, get_template, render_template_email, send_email
 from ..security import has_perm, perm_required, role_required
@@ -221,15 +221,25 @@ def appointment_action(appt_id):
 @perm_required("customers")
 def customers():
     q = request.args.get("q", "").strip()
-    sql = ("SELECT u.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id=u.id) AS doc_count,"
-           " (SELECT MAX(start_at) FROM appointments a WHERE a.customer_id=u.id) AS last_appt"
-           " FROM users u WHERE u.role='customer'")
-    args = []
+    status = request.args.get("enrollment", "")
+    if status not in ENROLLMENT_STATUSES:
+        status = ""
+    where, args = ["u.role='customer'"], []
     if q:
-        sql += " AND (u.first_name || ' ' || u.last_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)"
-        args = [f"%{q}%"] * 3
-    sql += " ORDER BY u.created_at DESC LIMIT 500"
-    return render_template("staff/customers.html", rows=query(sql, args), q=q)
+        where.append("(u.first_name || ' ' || u.last_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)")
+        args += [f"%{q}%"] * 3
+    # Live counts for the filter pills (they follow the search box, not the selected pill)
+    counts = {r["enrollment_status"]: r["n"] for r in query(
+        "SELECT u.enrollment_status, COUNT(*) AS n FROM users u WHERE " + " AND ".join(where)
+        + " GROUP BY u.enrollment_status", args)}
+    counts["all"] = sum(counts.values())
+    if status:
+        where.append("u.enrollment_status = ?")
+        args.append(status)
+    sql = ("SELECT u.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id=u.id AND d.removed_at IS NULL) AS doc_count,"
+           " (SELECT MAX(start_at) FROM appointments a WHERE a.customer_id=u.id) AS last_appt"
+           " FROM users u WHERE " + " AND ".join(where) + " ORDER BY u.created_at DESC LIMIT 500")
+    return render_template("staff/customers.html", rows=query(sql, args), q=q, status=status, counts=counts)
 
 
 def _customer_or_404(cid):
@@ -245,7 +255,14 @@ def customer(cid):
     c = _customer_or_404(cid)
     if request.method == "POST":
         action = request.form.get("action")
-        if action == "note":
+        if action == "enrollment":
+            try:
+                changed, message = set_enrollment(c, request.form.get("enrollment_status", ""),
+                                                  request.form.get("enrolled_at", ""))
+                flash(message, "success" if changed else "info")
+            except ValueError as exc:
+                flash(str(exc), "error")
+        elif action == "note":
             body = request.form.get("note", "").strip()
             if body:
                 execute("INSERT INTO customer_notes(customer_id, author_id, body, created_at) VALUES (?,?,?,?)",
@@ -272,9 +289,11 @@ def customer(cid):
     notes = query("SELECT n.*, u.first_name, u.last_name FROM customer_notes n LEFT JOIN users u ON u.id=n.author_id"
                   " WHERE n.customer_id=? ORDER BY n.id DESC", (cid,))
     emails = query("SELECT * FROM email_log WHERE user_id=? ORDER BY id DESC LIMIT 15", (cid,))
-    have = {d["category"] for d in docs}
+    have = {d["category"] for d in docs if not d["removed_at"]}
+    enrollment_history = query("SELECT * FROM audit_log WHERE action='enrollment_status_changed' AND details LIKE ?"
+                               " ORDER BY id DESC LIMIT 10", (f"%(customer #{cid}):%",))
     return render_template("staff/customer.html", c=c, appts=appts, docs=docs, notes=notes, emails=emails, have=have,
-                           can_open=can_open)
+                           can_open=can_open, enrollment_history=enrollment_history)
 
 
 @bp.route("/customers/<int:cid>/email", methods=["GET", "POST"])
