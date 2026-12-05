@@ -55,7 +55,37 @@ def users():
         args += [f"%{q}%"] * 3
     sql = "SELECT * FROM users" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY created_at DESC LIMIT 500"
     counts = {r["role"]: r["n"] for r in query("SELECT role, COUNT(*) AS n FROM users GROUP BY role")}
-    return render_template("admin/users.html", rows=query(sql, args), role=role, status=status, q=q, counts=counts)
+    roles = ["staff", "admin", "customer"] if g.user["role"] == "admin" else ["customer"]
+    return render_template("admin/users.html", rows=query(sql, args), role=role, status=status, q=q, counts=counts,
+                           invite_roles=roles)
+
+
+@bp.route("/users/<int:uid>/role", methods=["POST"])
+@role_required("admin")
+def user_role(uid):
+    """Change a member's role straight from the Members list (admins only)."""
+    user = get_user(uid)
+    if not user:
+        abort(404)
+    role = request.form.get("role", "")
+    if role not in ("staff", "admin", "customer"):
+        abort(400)
+    if uid == g.user["id"]:
+        flash("You cannot change your own role.", "error")
+        return redirect(url_for("admin.users"))
+    if role != user["role"]:
+        perms = user["permissions"]
+        if role == "staff" and user["role"] != "staff":
+            perms = ",".join(DEFAULT_STAFF_PERMISSIONS)
+        elif role != "staff":
+            perms = ""
+        execute("UPDATE users SET role=?, permissions=?, session_version=session_version+1 WHERE id=?", (role, perms, uid))
+        audit("permissions_changed", "user", f"{user['email']}: role {user['role']} → {role}")
+        flash(f"{user['first_name']} {user['last_name']} is now {ROLE_LABELS[role]}.", "success")
+    return redirect(request.referrer if (request.referrer or "").startswith(request.host_url) else url_for("admin.users"))
+
+
+ROLE_LABELS = {"customer": "Customer", "staff": "Broker / staff", "admin": "Admin"}
 
 
 @bp.route("/users/new", methods=["GET", "POST"])
@@ -85,6 +115,8 @@ def user_new():
             return render_template("admin/user_form.html", form=form, user=None, roles=allowed_roles,
                                    perms=set(form.getlist("permissions"))), 400
         perms = [p for p in form.getlist("permissions") if p in PERMISSIONS] if role == "staff" else []
+        if role == "staff" and form.get("invite") and not form.getlist("permissions"):
+            perms = list(DEFAULT_STAFF_PERMISSIONS)       # quick invite: standard broker permissions
         temp = password if setup == "password" else generate_temp_password()
         uid = execute(
             "INSERT INTO users(email, password_hash, role, first_name, last_name, phone, title, permissions,"
@@ -100,6 +132,8 @@ def user_new():
             flash(f"Account created. A setup link was emailed to {email}.", "success")
         else:
             flash(f"Account created for {email}.", "success")
+        if form.get("invite"):
+            return redirect(url_for("admin.users", role=role if role != "customer" else "customer"))
         return redirect(url_for("admin.user_edit", uid=uid))
     return render_template("admin/user_form.html", form={"role": "staff"}, user=None, roles=allowed_roles,
                            perms=set(DEFAULT_STAFF_PERMISSIONS))

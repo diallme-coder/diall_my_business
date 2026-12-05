@@ -110,8 +110,9 @@ def test_tables_are_sortable(client, app):
     book(client)
     logout(client)
     login(client, "admin@test.io", "Admin12345!")
-    for url in ["/staff/appointments", "/staff/customers", "/admin/users", "/admin/audit"]:
+    for url in ["/staff/appointments", "/staff/customers", "/admin/audit"]:
         assert b"data-table" in client.get(url).data, url
+    assert b'class="member-list"' in client.get("/admin/users").data
     page = client.get("/staff/").data.decode()
     assert "data-side-collapse" in page
 

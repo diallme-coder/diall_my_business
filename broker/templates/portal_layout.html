@@ -16,10 +16,11 @@
     html[data-mode="dark"] body.portal { {{ scheme_vars(portal_palette(site, 'dark')) }} }
   </style>
 {% endblock %}
-{% macro nav(endpoint, label, icon, match=None) %}
+{% macro nav(endpoint, label, icon, match=None, count=None) %}
   {% set active = request.endpoint == endpoint or (match and request.endpoint and request.endpoint.startswith(match)) %}
   <a href="{{ url_for(endpoint) }}" class="side-link{{ ' active' if active }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ label }}</span></a>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ label }}</span>
+    {%- if count is not none %}<em class="side-count" data-live="pending"{% if not count %} hidden{% endif %} aria-label="{{ count }} waiting">{{ count }}</em>{% endif %}</a>
 {% endmacro %}
 {% set I = {
   'home': 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
@@ -54,18 +55,15 @@
       {% else %}
         <div class="side-label">Broker workspace</div>
         {{ nav('staff.dashboard', 'Dashboard', I.home) }}
-        {% if has_perm('appointments') %}{{ nav('staff.appointments', 'Appointments', I.cal, 'staff.appointment') }}{% endif %}
+        {% if has_perm('appointments') %}{{ nav('staff.appointments', 'Appointments', I.cal, 'staff.appointment', nav_counts.pending) }}{% endif %}
         {% if has_perm('customers') %}{{ nav('staff.customers', 'Customers', I.users, 'staff.customer') }}{% endif %}
         {{ nav('staff.calendar', 'Calendar sync', I.link) }}
-        {% if has_perm('users') or has_perm('audit') or has_perm('cms') %}
-          <div class="side-label">Administration</div>
-          {% if has_perm('users') %}{{ nav('admin.users', 'Users & permissions', I.user, 'admin.user') }}{% endif %}
-          {% if has_perm('audit') %}{{ nav('admin.audit_log', 'Audit log', I.shield) }}{{ nav('admin.email_log', 'Email log', I.mail, 'admin.email_v') }}{% endif %}
-          {% if has_perm('cms') %}{{ nav('admin.website', 'Website pages', I.globe, 'admin.page') }}{{ nav('admin.branding', 'Company & branding', I.brush) }}{% endif %}
-          {% if current_user.role == 'admin' %}{{ nav('admin.email_templates', 'Email templates', I.list, 'admin.email_template') }}{{ nav('admin.carrier', 'Carrier & plans', I.shield) }}{{ nav('admin.marketing_review', 'Marketing review', I.list) }}{{ nav('admin.settings', 'Booking & settings', I.gear) }}{{ nav('backups.index', 'Backups', I.doc) }}{% endif %}
-        {% endif %}
       {% endif %}
       <div class="side-label">Account</div>
+      {% if current_user.role != 'customer' and settings_home_url() %}
+        <a href="{{ settings_home_url() }}" class="side-link{{ ' active' if request.blueprint in ('admin', 'backups') }}" title="Settings"{% if request.blueprint in ('admin', 'backups') %} aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ I.gear }}"/></svg><span>Settings</span></a>
+      {% endif %}
       {{ nav('auth.notifications', 'Notifications' ~ (' (' ~ unread_count ~ ')' if unread_count else ''), I.bell) }}
       {{ nav('auth.account', 'Profile', I.user) }}
       {{ nav('auth.change_password', 'Password', I.shield) }}
@@ -76,7 +74,7 @@
   <div class="portal-main">
     <header class="topbar">
       <button class="icon-btn menu-btn" data-sidebar-toggle aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
-      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="topbar-title">{% if request.blueprint in ('admin', 'backups') and settings_home_url() %}<a class="crumb" href="{{ settings_home_url() }}">Settings</a><span class="crumb-sep" aria-hidden="true">›</span>{% endif %}{% block page_title %}{% endblock %}</div>
       <div class="topbar-right">
         <button type="button" class="icon-btn mode-btn" data-mode-toggle aria-label="Switch between light and dark mode" title="Light / dark mode">
           <svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -91,13 +89,18 @@
         <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="btn btn-light btn-sm" type="submit">Sign out</button></form>
       </div>
     </header>
-    <main class="portal-content">
-      {% if current_user.role == 'customer' and not current_user.email_verified and request.endpoint != 'auth.verify_notice' %}
-        <div class="banner banner-warning">Please confirm your email address to book appointments and upload documents.
-          <a href="{{ url_for('auth.verify_notice') }}">Resend link</a></div>
+    {% set in_settings = request.blueprint in ('admin', 'backups') %}
+    <main class="portal-content{{ ' settings-mode' if in_settings }}">
+      {% if in_settings %}
+        <div class="settings-shell">{% include "partials/settings_nav.html" %}
+          <div class="settings-body">{{ flashes() }}{% block content %}{% endblock %}</div></div>
+      {% else %}
+        {% if current_user.role == 'customer' and not current_user.email_verified and request.endpoint != 'auth.verify_notice' %}
+          <div class="banner banner-warning">Please confirm your email address to book appointments and upload documents.
+            <a href="{{ url_for('auth.verify_notice') }}">Resend link</a></div>
+        {% endif %}
+        {{ flashes() }}{{ self.content() }}
       {% endif %}
-      {{ flashes() }}
-      {% block content %}{% endblock %}
     </main>
   </div>
 </div>

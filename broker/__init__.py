@@ -74,8 +74,13 @@ def create_app(overrides=None):
         settings = core.get_settings()
         user = g.get("user")
         unread = 0
+        nav_counts = {"pending": None}
         if user:
             unread = db.scalar("SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0", (user["id"],))
+            if user["role"] != "customer" and security.has_perm("appointments") and request.blueprint in ("staff", "admin", "backups", "auth"):
+                from .views.staff import scope_sql
+                scope, sargs = scope_sql()
+                nav_counts["pending"] = db.scalar("SELECT COUNT(*) FROM appointments a WHERE a.status='pending'" + scope, sargs)
         return {
             "site": settings,
             "theme": core.theme_vars(settings),
@@ -83,6 +88,8 @@ def create_app(overrides=None):
             "csrf_token": security.csrf_token,
             "has_perm": security.has_perm,
             "unread_count": unread,
+            "nav_counts": nav_counts,
+            "settings_home_url": _settings_home_url,
             "APPT_TYPES": core.APPT_TYPES,
             "APPT_STATUSES": core.APPT_STATUSES,
             "DOC_CATEGORIES": core.DOC_CATEGORIES,
@@ -257,3 +264,19 @@ def _long_day(iso):
     except (ValueError, TypeError):
         return ""
     return f"{d.strftime('%A, %B')} {d.day}, {d.year}"
+
+
+def _settings_home_url():
+    """First Settings page the signed-in staff member may open (None if none)."""
+    from flask import url_for
+    from . import security
+    user = g.get("user")
+    if not user or user["role"] == "customer":
+        return None
+    if user["role"] == "admin" or security.has_perm("cms"):
+        return url_for("admin.branding")
+    if security.has_perm("users"):
+        return url_for("admin.users")
+    if security.has_perm("audit"):
+        return url_for("admin.audit_log")
+    return None

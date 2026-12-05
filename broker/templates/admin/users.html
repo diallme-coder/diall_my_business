@@ -1,43 +1,81 @@
 {% extends "portal_layout.html" %}
-{% from "partials/macros.html" import empty %}
-{% block title %}Users · {{ site.agency_name }}{% endblock %}
-{% block page_title %}Users &amp; permissions{% endblock %}
+{% from "partials/macros.html" import empty, csrf %}
+{% block title %}Members · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Members{% endblock %}
 {% block content %}
-<div class="welcome">
-  <div class="seg">
-    <a class="{{ 'on' if not role }}" href="{{ url_for('admin.users') }}">All</a>
-    {% if current_user.role == 'admin' %}
-    <a class="{{ 'on' if role == 'staff' }}" href="{{ url_for('admin.users', role='staff') }}">Staff ({{ counts.staff or 0 }})</a>
-    <a class="{{ 'on' if role == 'admin' }}" href="{{ url_for('admin.users', role='admin') }}">Admins ({{ counts.admin or 0 }})</a>
-    {% endif %}
-    <a class="{{ 'on' if role == 'customer' }}" href="{{ url_for('admin.users', role='customer') }}">Customers ({{ counts.customer or 0 }})</a>
+{% set team = (counts.staff or 0) + (counts.admin or 0) %}
+<div class="settings-head">
+  <div>
+    <h1>Members</h1>
+    <p class="muted">{% if current_user.role == 'admin' %}{{ team }} team member{{ '' if team == 1 else 's' }} ({{ counts.admin or 0 }} admin{{ '' if (counts.admin or 0) == 1 else 's' }}, {{ counts.staff or 0 }} broker{{ '' if (counts.staff or 0) == 1 else 's' }}) · {% endif %}{{ counts.customer or 0 }} customer account{{ '' if (counts.customer or 0) == 1 else 's' }}</p>
   </div>
-  <a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">+ {{ 'Create staff account' if current_user.role == 'admin' else 'Create customer' }}</a>
+  <a class="btn btn-light" href="{{ url_for('admin.user_new') }}">More options…</a>
 </div>
-<div class="panel">
+
+<form class="invite-bar" method="post" action="{{ url_for('admin.user_new') }}">
+  {{ csrf() }}<input type="hidden" name="invite" value="1"><input type="hidden" name="setup" value="email">
+  <label>First name<input name="first_name" required maxlength="80" autocomplete="off"></label>
+  <label>Last name<input name="last_name" required maxlength="80" autocomplete="off"></label>
+  <label class="invite-email">Invite by email<input type="email" name="email" required placeholder="name@{{ (site.contact_email or 'example.com').split('@')[-1] }}" autocomplete="off"></label>
+  <label>Role
+    <select name="role">{% for r in invite_roles %}<option value="{{ r }}">{{ {'staff': 'Broker / staff', 'admin': 'Admin', 'customer': 'Customer'}[r] }}</option>{% endfor %}</select></label>
+  <button class="btn btn-dark" type="submit">Send invite</button>
+  <p class="small muted invite-note">They get an email to set their own password. Brokers start with the standard broker permissions; change them under Manage.</p>
+</form>
+
+<div class="member-toolbar">
+  <div class="seg">
+    <a class="{{ 'on' if not role }}" href="{{ url_for('admin.users', q=q or None, status=status or None) }}">All</a>
+    {% if current_user.role == 'admin' %}
+    <a class="{{ 'on' if role == 'staff' }}" href="{{ url_for('admin.users', role='staff', q=q or None, status=status or None) }}">Brokers {{ counts.staff or 0 }}</a>
+    <a class="{{ 'on' if role == 'admin' }}" href="{{ url_for('admin.users', role='admin', q=q or None, status=status or None) }}">Admins {{ counts.admin or 0 }}</a>
+    {% endif %}
+    <a class="{{ 'on' if role == 'customer' }}" href="{{ url_for('admin.users', role='customer', q=q or None, status=status or None) }}">Customers {{ counts.customer or 0 }}</a>
+  </div>
   <form class="filters" method="get">
-    <input type="hidden" name="role" value="{{ role }}">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone">
-    <select name="status" data-autosubmit><option value="">Any status</option><option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="disabled" {% if status == 'disabled' %}selected{% endif %}>Disabled</option></select>
-    <button class="btn btn-light" type="submit">Filter</button>
+    {% if role %}<input type="hidden" name="role" value="{{ role }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" aria-label="Search members">
+    <select name="status" data-autosubmit aria-label="Status"><option value="">Any status</option><option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="disabled" {% if status == 'disabled' %}selected{% endif %}>Disabled</option></select>
   </form>
-  {% if rows %}
-  <div class="table-wrap"><table class="table" data-table>
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-      {% for u in rows %}
-      <tr>
-        <td><strong>{{ u.first_name }} {{ u.last_name }}</strong>{% if u.title %}<div class="small muted">{{ u.title }}</div>{% endif %}</td>
-        <td>{{ u.email }}</td>
-        <td><span class="role role-{{ u.role }}">{{ {'customer':'Customer','staff':'Staff','admin':'Admin'}[u.role] }}</span></td>
-        <td class="small">{% if u.role == 'admin' %}All{% elif u.role == 'staff' %}{{ u.permissions.split(',')|map('trim')|select|map('replace','_',' ')|join(', ') or 'None' }}{% else %}—{% endif %}</td>
-        <td class="small" data-sort="{{ u.last_login_at or '' }}">{{ u.last_login_at|ago if u.last_login_at else 'Never' }}</td>
-        <td>{% if u.is_active %}<span class="badge badge-confirmed">Active</span>{% else %}<span class="badge badge-cancelled">Disabled</span>{% endif %}</td>
-        <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('admin.user_edit', uid=u.id) }}">Manage</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}{{ empty("No users found.") }}{% endif %}
 </div>
+
+{% if rows %}
+<ul class="member-list">
+  {% for u in rows %}
+    <li class="member{{ ' member-off' if not u.is_active }}">
+      <span class="member-avatar av-{{ u.id % 6 }}" aria-hidden="true">{{ (u.first_name[:1] ~ u.last_name[:1])|upper }}</span>
+      <div class="member-who">
+        <strong>{{ u.first_name }} {{ u.last_name }}{% if u.id == current_user.id %} <span class="muted small">(you)</span>{% endif %}</strong>
+        <span>{{ u.email }}</span>
+      </div>
+      <div class="member-role">
+        {% if current_user.role == 'admin' and u.id != current_user.id %}
+          <form method="post" action="{{ url_for('admin.user_role', uid=u.id) }}">{{ csrf() }}
+            <select name="role" data-autosubmit aria-label="Role for {{ u.first_name }} {{ u.last_name }}">
+              {% for r, label in [('admin', 'Admin'), ('staff', 'Broker'), ('customer', 'Customer')] %}<option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select></form>
+        {% else %}
+          <span class="role role-{{ u.role }}">{{ {'customer': 'Customer', 'staff': 'Broker', 'admin': 'Admin'}[u.role] }}</span>
+        {% endif %}
+      </div>
+      <div class="member-seen" data-sort="{{ u.last_login_at or '' }}">
+        {% if not u.is_active %}<span class="badge badge-cancelled">Disabled</span>
+        {% elif not u.last_login_at %}<span class="muted">Invite pending</span>
+        {% else %}<span class="muted">{{ u.last_login_at|ago }}</span>{% endif %}
+      </div>
+      <details class="row-menu">
+        <summary aria-label="Actions for {{ u.first_name }} {{ u.last_name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z"/></svg></summary>
+        <div class="row-menu-panel">
+          <a href="{{ url_for('admin.user_edit', uid=u.id) }}">Manage &amp; permissions</a>
+          {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.user_edit', uid=u.id) }}">{{ csrf() }}<input type="hidden" name="action" value="reset_email"><button type="submit">Email a password reset link</button></form>
+            <form method="post" action="{{ url_for('admin.user_edit', uid=u.id) }}" {% if u.is_active %}data-confirm="Disable {{ u.first_name }} {{ u.last_name }}? They will be signed out and can't sign in."{% endif %}>{{ csrf() }}<input type="hidden" name="action" value="{{ 'disable' if u.is_active else 'enable' }}">
+              <button type="submit" class="{{ 'danger' if u.is_active }}">{{ 'Disable account' if u.is_active else 'Enable account' }}</button></form>
+          {% endif %}
+        </div>
+      </details>
+    </li>
+  {% endfor %}
+</ul>
+{% else %}{{ empty("No members found.") }}{% endif %}
 {% endblock %}

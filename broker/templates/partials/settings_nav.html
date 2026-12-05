@@ -1,0 +1,33 @@
+{# Second-level navigation for Settings, grouped like a workspace settings page. #}
+{% set groups = [
+  ('Agency', [
+    ('admin.branding', 'General', 'Company name, logo, colours', current_user.role == 'admin' or has_perm('cms'), ['admin.branding']),
+    ('admin.carrier', 'Carrier & plans', 'MetroPlusHealth plans you offer', current_user.role == 'admin', ['admin.carrier']),
+    ('admin.settings', 'Booking & hours', 'Hours, slots, guest booking', current_user.role == 'admin', ['admin.settings']),
+    ('admin.website', 'Website pages', 'Home, About, Services…', has_perm('cms'), ['admin.website', 'admin.page_edit']),
+    ('admin.email_templates', 'Email templates', 'Confirmations, reminders', current_user.role == 'admin', ['admin.email_templates', 'admin.email_template_edit']),
+  ]),
+  ('Team', [
+    ('admin.users', 'Members', 'Staff, admins and customers', has_perm('users'), ['admin.users', 'admin.user_new', 'admin.user_edit']),
+  ]),
+  ('Compliance & security', [
+    ('admin.marketing_review', 'Marketing review', 'Approve public wording', current_user.role == 'admin', ['admin.marketing_review']),
+    ('admin.audit_log', 'Audit log', 'Who did what, when', has_perm('audit'), ['admin.audit_log']),
+    ('admin.email_log', 'Email log', 'Messages sent', has_perm('audit'), ['admin.email_log', 'admin.email_view']),
+  ]),
+  ('Data', [
+    ('backups.index', 'Backups', 'Export, import, schedule', current_user.role == 'admin', ['backups.index']),
+  ]),
+] %}
+<nav class="settings-nav" aria-label="Settings">
+  {% for title, links in groups %}
+    {% set visible = links|selectattr(3)|list %}
+    {% if visible %}
+      <div class="settings-nav-label">{{ title }}</div>
+      {% for endpoint, label, hint, allowed, actives in visible %}
+        <a href="{{ url_for(endpoint) }}" class="settings-link{{ ' on' if request.endpoint in actives }}"{% if request.endpoint in actives %} aria-current="page"{% endif %}>
+          <span>{{ label }}</span><small>{{ hint }}</small></a>
+      {% endfor %}
+    {% endif %}
+  {% endfor %}
+</nav>

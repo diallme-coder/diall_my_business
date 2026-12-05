@@ -132,6 +132,19 @@ The home page hero has a looping motion scene in the style of 3D web headers: a 
 - It pauses when scrolled out of view, and people who turned on "reduce motion" on their device see the finished, still version.
 - It is illustration only: no insurance company logo or card, no claims.
 
+## Settings area (admin)
+The main menu stays short: Dashboard, Appointments (with a live count of pending requests), Customers, Calendar sync, and **Settings**. Everything an administrator configures lives in Settings, which has its own grouped menu and a breadcrumb (Settings › page):
+
+| Group | Pages |
+|---|---|
+| Agency | General (company name, logo, colours), Carrier & plans, Booking & hours, Website pages, Email templates |
+| Team | Members |
+| Compliance & security | Marketing review, Audit log, Email log |
+| Data | Backups |
+
+Staff only see the Settings pages their permissions allow (no Settings link at all if they have none).
+**Members** works like a workspace members page: an invite bar (first name, last name, email, role, **Send invite**; the person gets an email to set a password, and brokers start with the standard broker permissions), tabs for Brokers, Admins and Customers with counts, search, and one row per person with initials, email, a role dropdown that saves immediately (admins only, never for yourself; recorded in the audit log), last sign-in or "Invite pending", and a ⋮ menu (Manage & permissions, email a password reset, disable or enable).
+
 ## Public pages and motion system
 Every public page (Home, About, Services, FAQ, Contact) now opens with an animated glass header and ends with the same booking band.
 
