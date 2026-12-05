@@ -433,7 +433,7 @@ MEDICARE_TOPICS = {"Medicare", MEDICARE_HELP_TOPIC}
 # Admins switch plans on or off under Carrier & plans; names follow metroplus.org.
 # ---------------------------------------------------------------------------
 PLAN_GROUPS = {
-    "individual": "Individual & family plans (through NY State of Health)",
+    "individual": "Individual & family plans (through the state marketplace)",
     "medicare": "Medicare & dual-eligible plans",
     "special": "Special needs & long-term care",
     "employer": "NYC employees & employer groups",
@@ -507,7 +507,8 @@ def carrier_disclosure(settings=None):
             f"We are not {carrier}, and {carrier} does not run this website. We only offer {carrier} plans; "
             f"other insurance companies may offer plans that fit you better.")
     if has_nysoh:
-        text += f" To compare every plan available to you, contact {NYSOH_CONTACT}."
+        text += (f" To compare plans from other insurance companies, contact {NYSOH_CONTACT}, the New York State "
+                 "health plan marketplace. We are not connected with NY State of Health.")
     return text
 CONSENT_VERSION = "2026-12"
 CONTACT_CONSENT_TEXT = ("By requesting this appointment, you agree that we may contact you by phone, text or email "
@@ -543,6 +544,15 @@ def compliance_warnings(settings=None):
     if s.get("medicare_disclaimer_enabled", True) and not auto_counts and not (s.get("tpmo_org_count") and s.get("tpmo_plan_count")):
         warnings.append("Enter how many insurance organizations and plans you represent (Booking & settings → "
                         "Medicare disclaimer). Medicare rules require these numbers in your website disclaimer.")
+    try:
+        from .marketing import pending_count
+        pending = pending_count()
+    except Exception:   # never let the checker break the dashboard
+        pending = 0
+    if pending:
+        warnings.append(f"{pending} piece{'s' if pending != 1 else ''} of marketing text {'have' if pending != 1 else 'has'} "
+                        "not been reviewed by your compliance contact or attorney since the last change "
+                        "(Marketing review).")
     if "0000000" in (s.get("license_text") or "") or not (s.get("license_text") or "").strip():
         warnings.append("Replace the sample license line with your real agency license and NPN numbers "
                         "(Company & branding → License / NPN line).")

@@ -20,7 +20,7 @@
 <section class="section section-alt" id="plans">
   <div class="container">
     <h2>{{ site.carrier_name }} plans we offer</h2>
-    <p class="lead">Eligibility is decided by NY State of Health, Medicare or the plan. We'll help you find out which of these you can join.</p>
+    <p class="lead">Eligibility is decided by the state, Medicare or the plan, not by us. We'll help you find out which of these you can apply for.</p>
     {% for gkey, glabel in PLAN_GROUPS.items() %}
       {% set group = plans|selectattr('group', 'equalto', gkey)|list %}
       {% if group %}

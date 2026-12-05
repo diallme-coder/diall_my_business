@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 113 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 132 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -95,6 +95,11 @@ What follows from that list:
 - **Enrollment:** staff record which MetroPlus plan a customer enrolled in (or is applying for). Customers can be filtered by plan, the dashboard shows "Enrolled by plan", backups and `customers.csv` include the plan, and enrolled customers see their plan with the member-services phone and website.
 - **Documents:** a new type, *Proof of New York address*. Required for the customer's checklist: Government ID, Proof of New York address, Income verification.
 - **Page wording:** the old multi-carrier text (e.g. "Several insurance companies", Medigap, dental, short-term plans) is replaced on existing sites **only where an admin never edited it**.
+
+### Marketing rules and compliance review
+- Public text must not claim you offer every plan or carrier, or that a plan is the "best" or "#1" unless you can prove it; must not use the Medicare, CMS or NY State of Health names or logos in a way that suggests a connection (NY State of Health branding needs advance approval); and must not promise gifts or incentives to enroll.
+- When anyone saves a website page, email template, branding text or the plan list, an automatic check warns about risky wording, and the text is marked as needing review.
+- **Admin → Marketing review** lists every piece of marketing text with its review status and the automatic check. After your compliance contact or attorney has read it, tick the items, enter their name and record the review (saved in the audit log). The admin dashboard reminds you until everything is reviewed.
 
 ### Dashboards (admin, staff and customer)
 - **Key numbers at a glance:** today's appointments, pending requests (with how long the oldest has waited), confirmed next 7 days, new requests and finished consultations with a trend vs the previous 7 days and a 14-day sparkline, customers, enrolled (and % of customers), documents received.

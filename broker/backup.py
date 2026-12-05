@@ -33,7 +33,7 @@ FORMAT_VERSION = 1
 NAME_RE = re.compile(r"^broker-backup-\d{8}-\d{6}-(manual|scheduled|pre-restore|upload)(-\d+)?\.zip$")
 
 # Insert order respects foreign keys (parents first).
-TABLES = ["users", "settings", "pages", "email_templates", "appointments", "tokens", "appointment_notes",
+TABLES = ["users", "settings", "marketing_reviews", "pages", "email_templates", "appointments", "tokens", "appointment_notes",
           "customer_notes", "documents", "notifications", "email_log", "calendar_connections", "audit_log"]
 # Left out of the readable data.json (still inside database.sqlite, which is needed to restore logins).
 SECRET_COLUMNS = {"users": {"password_hash"}, "tokens": {"token_hash"},

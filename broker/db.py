@@ -148,6 +148,18 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+-- Compliance review of public marketing text (website pages, emails, branding, plan list).
+CREATE TABLE IF NOT EXISTS marketing_reviews (
+    item TEXT PRIMARY KEY,              -- e.g. page:home, email:appointment_confirmed, branding, plans
+    needs_review INTEGER NOT NULL DEFAULT 1,
+    changed_at TEXT,
+    changed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    reviewer TEXT NOT NULL DEFAULT '',  -- compliance contact or attorney who approved it
+    reviewed_by TEXT NOT NULL DEFAULT '',   -- admin who recorded the approval
+    note TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS pages (
     slug TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -250,7 +262,7 @@ DEFAULT_HOURS = {
 
 DEFAULT_SETTINGS = {
     "agency_name": "Harbor Health Insurance Brokers",
-    "tagline": "Clear answers. The right coverage. No pressure.",
+    "tagline": "Clear answers. Honest help. No pressure.",
     "logo": "",
     "theme": "corporate_blue",
     "primary_color": "",
@@ -300,20 +312,20 @@ DEFAULT_PAGES = {
             "hero_image": "",
             "cta_text": "Book a free consultation",
             "highlights": [
-                {"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."},
-                {"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We'll also tell you where to compare every plan available to you."},
+                {"title": "Free help from licensed agents", "text": "We are paid by the insurance company when you enroll, so our help costs you nothing. We never charge an enrollment fee."},
+                {"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We'll also tell you how to compare plans from other insurance companies."},
                 {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."},
             ],
-            "body": "## How it works\n- **Book** a consultation online: in person, by phone or by video.\n- **Upload** your documents securely through your customer portal.\n- **Enroll** with a broker who explains every option in plain language.",
+            "body": "## How it works\n- **Book** a consultation online: in person, by phone or by video.\n- **Upload** your documents securely through your customer portal.\n- **Enroll** with a licensed agent who explains your options in plain language.",
         },
     },
     "about": {
         "title": "About Us",
         "content": {
             "heading": "About our agency",
-            "intro": "We are a family-owned, independent health insurance brokerage serving our community for over 15 years.",
+            "intro": "We are an independent, licensed health insurance agency that helps New Yorkers apply for and enroll in health coverage.",
             "image": "",
-            "body": "Our team helps individuals, families, seniors and small businesses find coverage that fits their health needs and budget.\n\n## Our promise\n- Honest advice with no pressure\n- Service in English and Spanish\n- Support long after you enroll",
+            "body": "Our team helps individuals, families and people with Medicare understand their options and enroll.\n\n## Our promise\n- Honest, plain-language answers with no pressure\n- Ask us which languages we can help you in\n- Support after you enroll",
         },
     },
     "services": {
@@ -324,7 +336,7 @@ DEFAULT_PAGES = {
             "items": [
                 {"title": "Check your eligibility", "text": "We look at your household, income and age to see which programs you may qualify for."},
                 {"title": "Choose a plan", "text": "We explain the plans we offer in plain language: costs, doctors, drug coverage and benefits."},
-                {"title": "Apply and enroll", "text": "We help you complete your application with NY State of Health or the plan and send your documents."},
+                {"title": "Apply and enroll", "text": "We help you complete your application with the state marketplace or the plan and send your documents."},
                 {"title": "Medicare help", "text": "If you have Medicare, or Medicare and Medicaid, we explain the Medicare plans we offer."},
                 {"title": "Renewals and changes", "text": "We help you renew every year and update your coverage when your life changes."},
                 {"title": "Help after you enroll", "text": "ID cards, finding a doctor, billing questions: we help you get answers."},
@@ -346,9 +358,9 @@ DEFAULT_PAGES = {
             "intro": "Can't find your answer? Book a free consultation and ask us directly.",
             "items": [
                 {"q": "Does it cost anything to work with a broker?", "a": "No. We are paid by the insurance company when you enroll, and plan prices are the same whether you enroll with us or on your own."},
-                {"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from every company, contact NY State of Health at 1-855-355-5777 (nystateofhealth.ny.gov). For Medicare, visit Medicare.gov or call 1-800-MEDICARE."},
-                {"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."},
-                {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."},
+                {"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from other insurance companies, contact NY State of Health, the New York State health plan marketplace, at 1-855-355-5777. For Medicare, visit Medicare.gov or call 1-800-MEDICARE. We are not connected with either program."},
+                {"q": "When can I enroll in a plan?", "a": "It depends on the plan. If you qualify, you can apply for Medicaid, Child Health Plus or the Essential Plan at any time of year. Marketplace plans and Medicare plans have yearly enrollment periods; outside them you may qualify for a Special Enrollment Period after events like moving, marriage, a new baby or losing other coverage. Ask us about your situation."},
+                {"q": "What documents should I bring?", "a": "A government-issued ID, proof of your New York address, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."},
                 {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."},
             ],
         },
@@ -464,6 +476,55 @@ CONTENT_FIXES = [
     ('booking',
      'so we can prepare quotes in advance.',
      'so we can check your eligibility before we meet.'),
+    # Marketing review (Dec 2026): no unprovable claims, accurate enrollment periods, neutral agency description
+    ('home',
+     '{"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."}',
+     '{"title": "Free help from licensed agents", "text": "We are paid by the insurance company when you enroll, so our help costs you nothing. We never charge an enrollment fee."}'),
+    ('home',
+     '{"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We\'ll also tell you where to compare every plan available to you."}',
+     '{"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We\'ll also tell you how to compare plans from other insurance companies."}'),
+    ('home',
+     '- **Enroll** with a broker who explains every option in plain language.',
+     '- **Enroll** with a licensed agent who explains your options in plain language.'),
+    ('about',
+     'We are a family-owned, independent health insurance brokerage serving our community for over 15 years.',
+     'We are an independent, licensed health insurance agency that helps New Yorkers apply for and enroll in health coverage.'),
+    ('about',
+     'Our team helps individuals, families, seniors and small businesses find coverage that fits their health needs and budget.',
+     'Our team helps individuals, families and people with Medicare understand their options and enroll.'),
+    ('about',
+     '- Honest advice with no pressure',
+     '- Honest, plain-language answers with no pressure'),
+    ('about',
+     '- Service in English and Spanish',
+     '- Ask us which languages we can help you in'),
+    ('about',
+     '- Support long after you enroll',
+     '- Support after you enroll'),
+    ('services',
+     '{"title": "Apply and enroll", "text": "We help you complete your application with NY State of Health or the plan and send your documents."}',
+     '{"title": "Apply and enroll", "text": "We help you complete your application with the state marketplace or the plan and send your documents."}'),
+    ('faq',
+     '{"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from every company, contact NY State of Health at 1-855-355-5777 (nystateofhealth.ny.gov). For Medicare, visit Medicare.gov or call 1-800-MEDICARE."}',
+     '{"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from other insurance companies, contact NY State of Health, the New York State health plan marketplace, at 1-855-355-5777. For Medicare, visit Medicare.gov or call 1-800-MEDICARE. We are not connected with either program."}'),
+    ('faq',
+     '{"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."}',
+     '{"q": "When can I enroll in a plan?", "a": "It depends on the plan. If you qualify, you can apply for Medicaid, Child Health Plus or the Essential Plan at any time of year. Marketplace plans and Medicare plans have yearly enrollment periods; outside them you may qualify for a Special Enrollment Period after events like moving, marriage, a new baby or losing other coverage. Ask us about your situation."}'),
+    ('faq',
+     '{"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."}',
+     '{"q": "What documents should I bring?", "a": "A government-issued ID, proof of your New York address, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."}'),
+    # Any leftover multi-carrier card, even if other cards were edited
+    ('home',
+     '{"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."}',
+     '{"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We\'ll also tell you how to compare plans from other insurance companies."}'),
+]
+
+
+# Old default setting values replaced only if the admin never changed them.
+SETTING_FIXES = [
+    ("tagline", "Clear answers. The right coverage. No pressure.", "Clear answers. Honest help. No pressure."),
+    ("footer_text", "We are an independent brokerage. Our help is free to you; we are paid by the insurance carriers.",
+     "We are an independent insurance agency. Our help is free to you; we are paid by the insurance company when you enroll."),
 ]
 
 
@@ -478,6 +539,8 @@ def migrate(conn):
         row = conn.execute("SELECT content FROM pages WHERE slug=?", (slug,)).fetchone()
         if row and old in row[0]:
             conn.execute("UPDATE pages SET content=? WHERE slug=?", (row[0].replace(old, new), slug))
+    for key, old, new in SETTING_FIXES:
+        conn.execute("UPDATE settings SET value=? WHERE key=? AND value=?", (json.dumps(new), key, json.dumps(old)))
 
 
 def init_db(app):

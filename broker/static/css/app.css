@@ -590,3 +590,7 @@ body.density-compact .appt-list li a { padding-top: .45rem; padding-bottom: .45r
 .plan-check input { margin-top: .25rem; }
 .plan-check small { display: block; margin-top: .1rem; }
 #plans .disclaimer-box { margin-top: 1.75rem; }
+.rules-list { margin: .3rem 0 .6rem; padding-left: 1.2rem; display: grid; gap: .3rem; }
+.issue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
+.issue-list li { padding-left: .6rem; border-left: 3px solid var(--warning); }
+.issue-list .issue-high { border-left-color: var(--danger); }

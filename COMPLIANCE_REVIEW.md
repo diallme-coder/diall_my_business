@@ -67,3 +67,20 @@ The agency now offers plans from one carrier, MetroPlusHealth. Changes made in t
 3. **TPMO disclaimer with one carrier.** The CMS disclaimer is required for agents selling for more than one Medicare organization. Keeping it with "1 organization" is common and harmless, but follow MetroPlusHealth's marketing instructions; it can be switched off in Booking & settings.
 4. **Brand use.** Do not add MetroPlusHealth's logo, photos or marketing text, or anything that makes the site look like MetroPlusHealth's own, without written permission. Marketing materials that describe MetroPlusHealth Medicare plans may need the carrier's review and approval.
 5. **Plan descriptions.** The one-line "who it's for" texts are simplified; confirm them against MetroPlusHealth's current plan materials each year.
+
+
+## Update: marketing wording rules and compliance review (Dec 2026)
+Rules now applied to all public text:
+1. Don't say you offer every plan or every carrier, or that a plan is the "best" or "#1", unless you can prove it.
+2. Don't use the Medicare, CMS or NY State of Health names or logos in a way that suggests a connection (NY State of Health branding needs advance approval).
+3. Don't promise gifts or incentives to enroll.
+4. Have the compliance contact or attorney review new marketing text.
+
+Changes made:
+- **Wording fixed** in the default text: "Free expert guidance … paid by carriers" → "Free help from licensed agents … we never charge an enrollment fee"; "explains every option" → "explains your options"; About page no longer claims "family-owned", "over 15 years" or "English and Spanish" (unverified placeholders); "Ready to find the right plan?" → "Have questions about your coverage?"; tagline "The right coverage" → "Honest help"; the FAQ's enrollment periods are now accurate (Medicaid, Child Health Plus and the Essential Plan accept applications all year; Marketplace and Medicare have yearly periods).
+- **NY State of Health name** is used only as a factual referral ("to compare plans from other insurance companies, contact NY State of Health … We are not connected with NY State of Health"). Headings and service cards now say "the state marketplace". No logos are used.
+- **Existing site:** these changes are applied only where the admin never edited the text; the tagline and footer are updated only if they still match the old default.
+- **Automatic checker** (broker/marketing.py) flags superlatives (best, #1, top-rated, leading, lowest), "every/all plans or carriers", guarantees, gifts/incentives, the CMS name, "Medicare-approved/endorsed", "official/endorsed", the NY State of Health name and price claims. The required Medicare disclaimer and the non-affiliation statement are allowed. A warning appears right after saving risky text.
+- **Compliance review log** (Admin → Marketing review): every website page, email template, the branding text and the plan list must be reviewed. Editing any of them marks it "Changed since review". The admin records the reviewer's name (compliance contact or attorney) and a note; each review goes into the audit log. The admin dashboard shows a warning until everything is reviewed.
+
+⚖ The checker only finds risky words. It does not replace the review by your compliance contact or attorney.

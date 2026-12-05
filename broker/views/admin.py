@@ -11,6 +11,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 from werkzeug.utils import secure_filename
 
+from .. import marketing
 from ..core import (DEFAULT_STAFF_PERMISSIONS, HEX_RE, PERMISSIONS, PLAN_CATALOG, PLAN_GROUPS, PORTAL_SCHEMES, THEMES,
                     agency_tz, audit, full_name, get_page, get_settings, save_settings)
 from ..db import DEFAULT_HOURS, execute, query, scalar, utcnow_str
@@ -357,6 +358,9 @@ def page_edit(slug):
                 (title, json.dumps(content), utcnow_str(), g.user["id"], slug))
         audit("cms_page_updated", "cms", f"Edited page: {title}")
         flash(f"“{title}” saved and published.", "success")
+        if json.dumps(content) != json.dumps(page["content"]) or title != page["title"]:
+            marketing.record_change(f"page:{slug}", g.user["email"])
+            marketing.flash_issues("\n".join([title] + marketing._flatten(content)), flash)
         return redirect(url_for("admin.page_edit", slug=slug))
     fields = []
     for name, label, kind in schema:
@@ -398,6 +402,8 @@ def branding():
             "portal_scheme", "adminlte")
         before = get_settings().get("theme")
         before_scheme = get_settings().get("portal_scheme")
+        text_keys = ("agency_name", "tagline", "footer_text", "license_text")
+        text_changed = any(str(get_settings().get(k, "")) != values[k] for k in text_keys)
         save_settings(values)
         if before_scheme != values["portal_scheme"]:
             label = PORTAL_SCHEMES.get(values["portal_scheme"], {}).get("name", "Match website colours")
@@ -405,6 +411,9 @@ def branding():
         if old_name != values["agency_name"]:
             audit("company_name_changed", "cms", f"Company name changed from \"{old_name}\" to \"{values['agency_name']}\"")
         audit("branding_updated", "cms", "Updated logo, colors, text or contact information")
+        if text_changed:
+            marketing.record_change("branding", g.user["email"])
+            marketing.flash_issues("\n".join(values[k] for k in text_keys), flash)
         if before != values["theme"]:
             audit("theme_changed", "cms", f"Theme changed to {THEMES[values['theme']]['name']}")
         flash("Website appearance and contact information saved.", "success")
@@ -415,6 +424,34 @@ def branding():
 # ---------------------------------------------------------------------------
 # Booking & notification settings
 # ---------------------------------------------------------------------------
+@bp.route("/marketing-review", methods=["GET", "POST"])
+@admin_required
+def marketing_review():
+    """Record that the compliance contact or attorney approved the current marketing text."""
+    if request.method == "POST":
+        reviewer = " ".join(request.form.get("reviewer", "").split())[:120]
+        note = request.form.get("note", "").strip()[:500]
+        known = {i["key"]: i["label"] for i in marketing.items()}
+        chosen = [k for k in request.form.getlist("items") if k in known]
+        if not reviewer:
+            flash("Enter the name of the compliance contact or attorney who reviewed the text.", "error")
+        elif not chosen:
+            flash("Tick the items that were reviewed.", "error")
+        else:
+            for k in chosen:
+                marketing.record_review(k, reviewer, note, g.user["email"])
+            audit("marketing_reviewed", "cms", f"Reviewed by {reviewer}: " + "; ".join(known[k] for k in chosen)
+                  + (f". Note: {note}" if note else ""))
+            flash(f"Review by {reviewer} recorded for {len(chosen)} item{'s' if len(chosen) != 1 else ''}.", "success")
+        return redirect(url_for("admin.marketing_review"))
+    rows = marketing.statuses()
+    order = {"changed": 0, "never": 1, "reviewed": 2}
+    rows.sort(key=lambda r: (not any(i["level"] == "high" for i in r["issues"]), order[r["state"]], r["kind"], r["label"]))
+    return render_template("admin/marketing_review.html", rows=rows,
+                           pending=sum(1 for r in rows if r["state"] != "reviewed"),
+                           flagged=sum(1 for r in rows if any(i["level"] == "high" for i in r["issues"])))
+
+
 @bp.route("/carrier", methods=["GET", "POST"])
 @admin_required
 def carrier():
@@ -444,6 +481,9 @@ def carrier():
         if removed:
             detail += " Removed: " + ", ".join(removed) + "."
         audit("carrier_plans_updated", "cms", detail)
+        if before.get("carrier_name") != name or sorted(before.get("offered_plans") or []) != sorted(plans):
+            marketing.record_change("plans", g.user["email"])
+            flash("The plan list now needs review by your compliance contact or attorney (Admin → Marketing review).", "info")
         flash("Carrier and plans saved. The website, booking form and enrollment options are updated.", "success")
         return redirect(url_for("admin.carrier"))
     return render_template("admin/carrier.html", catalog=PLAN_CATALOG, groups=PLAN_GROUPS)
@@ -530,6 +570,9 @@ def email_template_edit(key):
                     (subject, body, 1 if request.form.get("staff_can_send") else 0, utcnow_str(), key))
             audit("email_template_updated", "cms", f"Edited email template: {tpl['name']}")
             flash("Template saved.", "success")
+            if (subject, body) != (tpl["subject"], tpl["body"]):
+                marketing.record_change(f"email:{key}", g.user["email"])
+                marketing.flash_issues(f"{subject}\n{body}", flash)
             return redirect(url_for("admin.email_template_edit", key=key))
     from ..emails import wrap_html, fill
     sample = {p: f"[{p}]" for p in PLACEHOLDERS}

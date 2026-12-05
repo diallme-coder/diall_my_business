@@ -1,0 +1,56 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import csrf %}
+{% block title %}Marketing review · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Marketing review{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Before marketing text goes out</h2>
+  <ul class="rules-list">
+    <li>Don't say you offer every plan or every insurance company, or that a plan is the “best” or “#1”, unless you can prove it.</li>
+    <li>Don't use the Medicare, CMS or NY State of Health names or logos in a way that suggests you are connected with them. NY State of Health branding needs advance approval.</li>
+    <li>Don't promise gifts or incentives to enroll.</li>
+    <li>Have your compliance contact or attorney review new or changed marketing text, then record the review here.</li>
+  </ul>
+  <p class="small muted">The automatic check below looks for risky words only. It is not a legal review.</p>
+</section>
+
+<div class="kpis">
+  <div class="kpi{{ ' kpi-warn' if pending }}"><span class="kpi-label">Waiting for review</span><strong class="kpi-value">{{ pending }}</strong></div>
+  <div class="kpi"><span class="kpi-label">Reviewed and unchanged</span><strong class="kpi-value">{{ rows|length - pending }}</strong></div>
+  <div class="kpi{{ ' kpi-warn' if flagged }}"><span class="kpi-label">With risky wording</span><strong class="kpi-value">{{ flagged }}</strong></div>
+</div>
+
+<form method="post" class="panel">
+  {{ csrf() }}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th><span class="sr-only">Select</span></th><th>Text</th><th>Status</th><th>Automatic check</th><th></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><input type="checkbox" name="items" value="{{ r.key }}" aria-label="Reviewed: {{ r.label }}" {% if r.state != 'reviewed' %}checked{% endif %}></td>
+          <td><strong>{{ r.label }}</strong><div class="small muted">{{ r.kind }}{% if r.row and r.row.changed_at %} · changed {{ r.row.changed_at|ago }}{% if r.row.changed_by %} by {{ r.row.changed_by }}{% endif %}{% endif %}</div></td>
+          <td>
+            {% if r.state == 'reviewed' %}<span class="badge badge-confirmed">Reviewed</span>
+              <div class="small muted">{{ r.row.reviewer }} · {{ r.row.reviewed_at|short_date }}</div>
+            {% elif r.state == 'changed' %}<span class="badge badge-pending">Changed since review</span>
+              <div class="small muted">Last reviewed by {{ r.row.reviewer }} · {{ r.row.reviewed_at|short_date }}</div>
+            {% else %}<span class="badge badge-cancelled">Not reviewed yet</span>{% endif %}
+          </td>
+          <td>
+            {% if r.issues %}
+              <ul class="issue-list">{% for i in r.issues %}<li class="issue-{{ i.level }}"><strong>“{{ i.match }}”</strong> {{ i.message }}</li>{% endfor %}</ul>
+            {% else %}<span class="ok-text small">No risky words found</span>{% endif %}
+          </td>
+          <td class="right"><a class="btn btn-light btn-sm" href="{{ r.edit }}">Edit</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="grid-2 form mt-lg">
+    <label>Reviewed by (compliance contact or attorney)<input name="reviewer" maxlength="120" placeholder="e.g. Jane Smith, Esq." required></label>
+    <label>Note <span class="muted">(optional)</span><input name="note" maxlength="500" placeholder="e.g. approved by email on 12/5"></label>
+  </div>
+  <p class="small muted">Only record a review after that person has read the current text. Each review is saved in the audit log.</p>
+  <button class="btn btn-primary" type="submit">Record review for ticked items</button>
+</form>
+{% endblock %}

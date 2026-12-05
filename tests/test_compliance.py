@@ -133,7 +133,7 @@ def test_old_overstated_claim_is_replaced(tmp_path):
     app2 = create_app(dict(base))
     page = app2.test_client().get("/").data
     assert b"Every major carrier" not in page and b"Several insurance companies" not in page
-    assert b"One health plan, known in depth" in page
+    assert b"One health plan, known in depth" in page and b"Free expert guidance" not in page
 
 
 def test_single_carrier_wording_only_replaces_unedited_text(tmp_path):
