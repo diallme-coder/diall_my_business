@@ -17,7 +17,7 @@
         <dt>Customer comments</dt><dd>{{ appt.customer_comments or '—' }}</dd>
         {% if soa %}<dt>Medicare Scope of Appointment</dt><dd><div class="callout small"><strong>Discuss only:</strong>
           <ul>{% for p in soa %}<li>{{ p }}</li>{% endfor %}</ul>Agreed online {{ appt.soa_agreed_at|datetime }}. Other product types need a new Scope of Appointment.</div></dd>
-        {% elif appt.topic in MEDICARE_TOPICS %}<dt>Medicare Scope of Appointment</dt><dd><span class="danger-text">Missing: complete a Scope of Appointment with the customer before discussing plans.</span></dd>{% endif %}
+        {% elif is_medicare_topic(appt.topic) %}<dt>Medicare Scope of Appointment</dt><dd><span class="danger-text">Missing: complete a Scope of Appointment with the customer before discussing plans.</span></dd>{% endif %}
         <dt>Broker</dt><dd>{{ (appt.b_first ~ ' ' ~ appt.b_last) if appt.b_first else 'Not assigned' }}</dd>
         {% if appt.location %}<dt>Location</dt><dd>{{ appt.location }}</dd>{% endif %}
         {% if appt.meeting_link %}<dt>Meeting link</dt><dd><a href="{{ appt.meeting_link|safe_url }}" target="_blank" rel="noopener">{{ appt.meeting_link }}</a></dd>{% endif %}

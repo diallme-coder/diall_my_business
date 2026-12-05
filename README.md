@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 106 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 113 end-to-end, security, compliance, backup and enrollment tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -76,6 +76,25 @@ Every sign-in (including failed ones), appointment change, user or permission ch
 
 ### Website CMS & themes
 Under **Admin → Website pages** you can edit the Homepage, About Us, Services, Contact Us, FAQ and Booking page text and images without coding. Under **Company & branding** you can change the company name (shown on the website, portal, emails and disclaimers), upload a logo, pick a theme (*Corporate Blue, Modern Medical, Professional Green, Premium Insurance*), override the main or accent color, and edit contact details.
+
+### One insurance company: MetroPlusHealth
+The agency enrolls customers in plans from one carrier, **MetroPlusHealth** (metroplus.org). Under **Admin → Carrier & plans** an admin sets the company name, website and member-services phone, and turns on only the plans the agency is appointed and certified for:
+
+| Group | Plans (names as on metroplus.org) | On by default |
+|---|---|---|
+| Individual & family (NY State of Health) | Essential Plan, Marketplace plans, Child Health Plus, Medicaid Managed Care | Yes |
+| Medicare & dual-eligible | MetroPlus Advantage Plan (HMO D-SNP), MetroPlus Platinum Plan (HMO), MetroPlus UltraCare (HMO D-SNP) | Yes |
+| Special needs & long-term care | Enhanced (HARP) Plan, Partnership in Care (PIC) HIV SNP, Managed Long-Term Care | No |
+| NYC employees & employer groups | MetroPlusHealth Gold Plan, GoldCare Plan | No |
+
+What follows from that list:
+- **Website:** the Services page lists the plans turned on (each with an "Ask about this plan" link that pre-fills the booking form) and the home page shows them as quick links.
+- **Disclosures:** every page footer says the agency is an independent agency appointed to offer MetroPlusHealth plans, is not MetroPlusHealth, only offers its plans, and points to NY State of Health (1-855-355-5777) to compare every plan.
+- **Booking:** the topics are the plans turned on. Choosing any MetroPlus Medicare plan (or "Medicare: help choosing a plan") requires the Medicare Scope of Appointment. Anything not on the form is stored as "Other".
+- **Medicare disclaimer:** with no numbers entered in Booking & settings, it counts 1 organization and the number of Medicare plans turned on.
+- **Enrollment:** staff record which MetroPlus plan a customer enrolled in (or is applying for). Customers can be filtered by plan, the dashboard shows "Enrolled by plan", backups and `customers.csv` include the plan, and enrolled customers see their plan with the member-services phone and website.
+- **Documents:** a new type, *Proof of New York address*. Required for the customer's checklist: Government ID, Proof of New York address, Income verification.
+- **Page wording:** the old multi-carrier text (e.g. "Several insurance companies", Medigap, dental, short-term plans) is replaced on existing sites **only where an admin never edited it**.
 
 ### Dashboards (admin, staff and customer)
 - **Key numbers at a glance:** today's appointments, pending requests (with how long the oldest has waited), confirmed next 7 days, new requests and finished consultations with a trend vs the previous 7 days and a 14-day sparkline, customers, enrolled (and % of customers), documents received.

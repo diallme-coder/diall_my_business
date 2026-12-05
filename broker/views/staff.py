@@ -9,7 +9,7 @@ import json
 from .. import analytics
 from .. import appointments as svc
 from .. import calendar_sync
-from ..core import (APPT_STATUSES, DOC_CATEGORIES, ENROLLMENT_STATUSES, SOA_PRODUCTS, agency_tz, audit,
+from ..core import (APPT_STATUSES, DOC_CATEGORIES, ENROLLMENT_STATUSES, PLAN_CATALOG, SOA_PRODUCTS, agency_tz, audit,
                     compliance_warnings, full_name, notify, set_enrollment, to_db)
 from ..db import execute, query, scalar, utcnow_str
 from ..emails import appointment_values, base_values, get_template, render_template_email, send_email
@@ -261,7 +261,13 @@ def customers():
     status = request.args.get("enrollment", "")
     if status not in ENROLLMENT_STATUSES:
         status = ""
+    plan = request.args.get("plan", "")
+    if plan not in PLAN_CATALOG:
+        plan = ""
     where, args = ["u.role='customer'"], []
+    if plan:
+        where.append("u.enrolled_plan = ?")
+        args.append(plan)
     if q:
         where.append("(u.first_name || ' ' || u.last_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)")
         args += [f"%{q}%"] * 3
@@ -276,7 +282,7 @@ def customers():
     sql = ("SELECT u.*, (SELECT COUNT(*) FROM documents d WHERE d.customer_id=u.id AND d.removed_at IS NULL) AS doc_count,"
            " (SELECT MAX(start_at) FROM appointments a WHERE a.customer_id=u.id) AS last_appt"
            " FROM users u WHERE " + " AND ".join(where) + " ORDER BY u.created_at DESC LIMIT 500")
-    return render_template("staff/customers.html", rows=query(sql, args), q=q, status=status, counts=counts)
+    return render_template("staff/customers.html", rows=query(sql, args), q=q, status=status, counts=counts, plan=plan)
 
 
 def _customer_or_404(cid):
@@ -295,7 +301,8 @@ def customer(cid):
         if action == "enrollment":
             try:
                 changed, message = set_enrollment(c, request.form.get("enrollment_status", ""),
-                                                  request.form.get("enrolled_at", ""))
+                                                  request.form.get("enrolled_at", ""),
+                                                  request.form.get("enrolled_plan") if "enrolled_plan" in request.form else None)
                 flash(message, "success" if changed else "info")
             except ValueError as exc:
                 flash(str(exc), "error")

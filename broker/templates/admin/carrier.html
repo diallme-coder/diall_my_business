@@ -1,0 +1,50 @@
+{% extends "portal_layout.html" %}
+{% from "partials/macros.html" import csrf %}
+{% block title %}Carrier & plans · {{ site.agency_name }}{% endblock %}
+{% block page_title %}Carrier &amp; plans{% endblock %}
+{% block content %}
+<form method="post" class="form">
+  {{ csrf() }}
+  <section class="panel">
+    <h2>Insurance company you work with</h2>
+    <p class="muted">Your agency enrolls customers in plans from this one company. Its name appears on the website, the booking
+      form, emails and the disclosures below.</p>
+    <div class="grid-2">
+      <label>Company name<input name="carrier_name" value="{{ site.carrier_name }}" required maxlength="80"></label>
+      <label>Website<input name="carrier_website" type="url" value="{{ site.carrier_website }}" placeholder="https://" maxlength="200"></label>
+      <label>Member services phone<input name="carrier_phone" value="{{ site.carrier_phone }}" maxlength="30">
+        <small class="hint">Shown to enrolled customers for claims, ID cards and doctors. Check it on the company's website.</small></label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Plans you offer</h2>
+    <p class="muted">Turn on only the plans you are appointed and certified to sell or help with. They become the choices on the
+      booking form, the plan list on your Services page and the plan options when staff record an enrollment.</p>
+    {% set on = site.offered_plans or [] %}
+    {% for gkey, glabel in groups.items() %}
+      <fieldset class="fieldset plan-group">
+        <legend>{{ glabel }}</legend>
+        {% for key, p in catalog.items() if p.group == gkey %}
+          <label class="check plan-check"><input type="checkbox" name="offered_plans" value="{{ key }}" {% if key in on %}checked{% endif %}>
+            <span><strong>{{ p.name }}</strong>{% if p.medicare %} <span class="badge badge-completed">Medicare</span>{% endif %}
+              <small class="muted">{{ p.who }}</small></span></label>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>What customers will see</h2>
+    <div class="callout small">{{ carrier_disclosure(site) }}</div>
+    {% if medicare_disclaimer(site) %}<div class="callout small">{{ medicare_disclaimer(site) }}</div>{% endif %}
+    <ul class="small muted">
+      <li>Medicare plans on the booking form ask for a Scope of Appointment before the meeting.</li>
+      <li>The Medicare disclaimer counts 1 organization and the number of Medicare plans turned on above, unless you set your own numbers in Booking &amp; settings.</li>
+      <li>Do not use the company's logo or say you are the company unless it has given you written permission.</li>
+    </ul>
+  </section>
+
+  <div class="sticky-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+</form>
+{% endblock %}

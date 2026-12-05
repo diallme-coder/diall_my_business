@@ -94,13 +94,13 @@ def _render_book(page, form, status=200):
 @public
 def book():
     if g.user and g.user["role"] == "customer":
-        return redirect(url_for("customer.book"))
+        return redirect(url_for("customer.book", topic=request.args.get("topic") or None))
     page = _page("booking")
     if request.method == "POST":
         if not get_setting("allow_guest_booking", True):
             abort(403)
         return _guest_booking(page)
-    return _render_book(page, {})
+    return _render_book(page, {"topic": request.args.get("topic", "")[:200]})
 
 
 def _guest_booking(page):

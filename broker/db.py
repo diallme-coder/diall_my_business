@@ -260,7 +260,7 @@ DEFAULT_SETTINGS = {
     "contact_address": "123 Main Street, Suite 200\nNew York, NY 10001",
     "office_hours_text": "Mon–Fri 9:00 AM – 5:00 PM\nSat 10:00 AM – 2:00 PM",
     "license_text": "Licensed health insurance agency. NPN #0000000",
-    "footer_text": "We are an independent brokerage. Our help is free to you; we are paid by the insurance carriers.",
+    "footer_text": "We are an independent insurance agency. Our help is free to you; we are paid by the insurance company when you enroll.",
     "staff_notify_email": "",
     "timezone": "America/New_York",
     "business_hours": DEFAULT_HOURS,
@@ -276,6 +276,11 @@ DEFAULT_SETTINGS = {
     "tpmo_org_count": "",
     "tpmo_plan_count": "",
     "tpmo_sells_all": False,
+    # The one insurance company the agency is appointed with (see core.PLAN_CATALOG)
+    "carrier_name": "MetroPlusHealth",
+    "carrier_website": "https://metroplus.org",
+    "carrier_phone": "866-496-6636",
+    "offered_plans": ["essential", "marketplace", "chp", "medicaid", "mp_advantage", "mp_platinum", "mp_ultracare"],
     # Staff / customer portal colour scheme (see core.PORTAL_SCHEMES)
     "portal_scheme": "adminlte",
     # Backups
@@ -291,12 +296,12 @@ DEFAULT_PAGES = {
         "title": "Home",
         "content": {
             "hero_title": "Health insurance, explained by people who care",
-            "hero_subtitle": "Compare plans from top carriers, get help with Marketplace, Medicaid, Medicare and employer coverage, and book a free consultation in minutes.",
+            "hero_subtitle": "Free, friendly help choosing a health plan and enrolling: the Essential Plan, Marketplace plans, Child Health Plus, Medicaid and Medicare. Book a consultation in minutes.",
             "hero_image": "",
             "cta_text": "Book a free consultation",
             "highlights": [
                 {"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."},
-                {"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."},
+                {"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We'll also tell you where to compare every plan available to you."},
                 {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."},
             ],
             "body": "## How it works\n- **Book** a consultation online: in person, by phone or by video.\n- **Upload** your documents securely through your customer portal.\n- **Enroll** with a broker who explains every option in plain language.",
@@ -315,14 +320,14 @@ DEFAULT_PAGES = {
         "title": "Health Insurance Services",
         "content": {
             "heading": "Health insurance services",
-            "intro": "Whatever stage of life you are in, we will help you find the right plan.",
+            "intro": "We help New Yorkers check eligibility, choose a plan and enroll, and we stay with you after you enroll.",
             "items": [
-                {"title": "Individual & Family Plans", "text": "ACA Marketplace plans, subsidies and special enrollment periods."},
-                {"title": "Medicare", "text": "Medicare Advantage, Supplement (Medigap) and Part D prescription plans."},
-                {"title": "Medicaid & CHIP", "text": "Eligibility checks and application assistance for low-cost coverage."},
-                {"title": "Small Business Group Plans", "text": "Affordable group health, dental and vision for your employees."},
-                {"title": "Dental & Vision", "text": "Stand-alone dental and vision plans for individuals and families."},
-                {"title": "Short-Term & Supplemental", "text": "Accident, critical illness and short-term medical options."},
+                {"title": "Check your eligibility", "text": "We look at your household, income and age to see which programs you may qualify for."},
+                {"title": "Choose a plan", "text": "We explain the plans we offer in plain language: costs, doctors, drug coverage and benefits."},
+                {"title": "Apply and enroll", "text": "We help you complete your application with NY State of Health or the plan and send your documents."},
+                {"title": "Medicare help", "text": "If you have Medicare, or Medicare and Medicaid, we explain the Medicare plans we offer."},
+                {"title": "Renewals and changes", "text": "We help you renew every year and update your coverage when your life changes."},
+                {"title": "Help after you enroll", "text": "ID cards, finding a doctor, billing questions: we help you get answers."},
             ],
         },
     },
@@ -340,7 +345,8 @@ DEFAULT_PAGES = {
             "heading": "Frequently asked questions",
             "intro": "Can't find your answer? Book a free consultation and ask us directly.",
             "items": [
-                {"q": "Does it cost anything to work with a broker?", "a": "No. Brokers are paid by the insurance companies, and plan prices are the same whether you enroll with us or on your own."},
+                {"q": "Does it cost anything to work with a broker?", "a": "No. We are paid by the insurance company when you enroll, and plan prices are the same whether you enroll with us or on your own."},
+                {"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from every company, contact NY State of Health at 1-855-355-5777 (nystateofhealth.ny.gov). For Medicare, visit Medicare.gov or call 1-800-MEDICARE."},
                 {"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."},
                 {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."},
                 {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."},
@@ -352,7 +358,7 @@ DEFAULT_PAGES = {
         "content": {
             "heading": "Privacy notice & disclosures",
             "intro": "How we collect, use and protect your information. Please have this notice reviewed by your attorney before relying on it.",
-            "body": "## Who we are\nWe are an independent, licensed health insurance agency. We are not connected with or endorsed by the U.S. government, the federal Medicare program, or any state health insurance marketplace.\n\n## What we collect\n- Contact details (name, email, phone, address, preferred language)\n- Information needed to check eligibility and enroll you in coverage, such as household size, income, current coverage, and identity and immigration documents for the people applying\n- Appointment details, notes from your consultation, and messages we send you\n\n## How we use it\n- Only to answer your questions, check your eligibility, and help you apply for and keep health coverage\n- We do **not** sell your information or share it with other agencies or marketers\n- We share information only with the insurance company or program you choose to apply to, or when the law requires it\n\n## Immigration documents\nImmigration documents are only needed for the people applying for coverage. Family members who are not applying do not need to tell us their immigration status. We use these documents only to help determine eligibility for health coverage.\n\n## How we contact you\nWe contact you by phone, text or email only about requests you make. You can ask us to stop at any time. We do not make unsolicited sales calls or visit homes uninvited.\n\n## How we protect and keep your information\n- Documents are stored privately, and only authorized staff can open them. Every access is logged.\n- We keep records for as long as the law and our agreements with insurance programs require (which can be 10 years or more), then delete them securely.\n\n## How we are paid\nOur help is free to you. We are paid by the insurance companies whose plans you enroll in. We never charge an enrollment fee. Ask us at any time which insurance companies we represent and how we are paid.\n\n## Medicare\nWe do not offer every plan available in your area. You can always get information on all of your options at Medicare.gov, 1-800-MEDICARE (TTY 1-877-486-2048), or your local State Health Insurance Assistance Program (SHIP).\n\n## Contact us\nQuestions or requests about your information: use the contact details at the bottom of this page.",
+            "body": "## Who we are\nWe are an independent, licensed health insurance agency. We are not connected with or endorsed by the U.S. government, the federal Medicare program, or any state health insurance marketplace.\n\n## What we collect\n- Contact details (name, email, phone, address, preferred language)\n- Information needed to check eligibility and enroll you in coverage, such as household size, income, current coverage, and identity and immigration documents for the people applying\n- Appointment details, notes from your consultation, and messages we send you\n\n## How we use it\n- Only to answer your questions, check your eligibility, and help you apply for and keep health coverage\n- We do **not** sell your information or share it with other agencies or marketers\n- We share information only with the insurance company or program you choose to apply to, or when the law requires it\n\n## Immigration documents\nImmigration documents are only needed for the people applying for coverage. Family members who are not applying do not need to tell us their immigration status. We use these documents only to help determine eligibility for health coverage.\n\n## How we contact you\nWe contact you by phone, text or email only about requests you make. You can ask us to stop at any time. We do not make unsolicited sales calls or visit homes uninvited.\n\n## How we protect and keep your information\n- Documents are stored privately, and only authorized staff can open them. Every access is logged.\n- We keep records for as long as the law and our agreements with insurance programs require (which can be 10 years or more), then delete them securely.\n\n## How we are paid\nOur help is free to you. We are paid by the insurance company whose plan you enroll in. We never charge an enrollment fee. Ask us at any time which insurance company we represent and how we are paid.\n\n## Medicare\nWe do not offer every plan available in your area. You can always get information on all of your options at Medicare.gov, 1-800-MEDICARE (TTY 1-877-486-2048), or your local State Health Insurance Assistance Program (SHIP).\n\n## Contact us\nQuestions or requests about your information: use the contact details at the bottom of this page.",
         },
     },
     "booking": {
@@ -360,7 +366,7 @@ DEFAULT_PAGES = {
         "content": {
             "heading": "Book a consultation",
             "intro": "Choose a date and time that works for you. A broker will confirm your request by email.",
-            "body": "**Before your appointment**, upload your ID and income documents in your portal so we can prepare quotes in advance.",
+            "body": "**Before your appointment**, upload your ID and income documents in your portal so we can check your eligibility before we meet.",
         },
     },
 }
@@ -420,6 +426,8 @@ COLUMN_MIGRATIONS = [
     ("users", "enrollment_status", "TEXT NOT NULL DEFAULT 'not_enrolled'"),
     ("users", "enrolled_at", "TEXT"),
     ("users", "dashboard_prefs", "TEXT NOT NULL DEFAULT ''"),   # JSON: hidden widgets, table density
+    ("users", "enrolled_plan", "TEXT NOT NULL DEFAULT ''"),     # PLAN_CATALOG key of the plan they enrolled in
+    ("appointments", "plan_key", "TEXT NOT NULL DEFAULT ''"),   # plan the customer asked about, if any
 ]
 POST_MIGRATION_SQL = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_appt_manage_token ON appointments(manage_token)",
@@ -431,6 +439,31 @@ POST_MIGRATION_SQL = [
 CONTENT_FIXES = [
     ("home", '{"title": "Every major carrier", "text": "We compare plans side by side so you see the full picture."}',
      '{"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."}'),
+    # Single carrier (MetroPlusHealth): generic multi-carrier wording replaced only where never edited
+    ('home',
+     '"Compare plans from top carriers, get help with Marketplace, Medicaid, Medicare and employer coverage, and book a free consultation in minutes."',
+     '"Free, friendly help choosing a health plan and enrolling: the Essential Plan, Marketplace plans, Child Health Plus, Medicaid and Medicare. Book a consultation in minutes."'),
+    ('home',
+     '[{"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."}, {"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."}, {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."}]',
+     '[{"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."}, {"title": "One health plan, known in depth", "text": "We are appointed with one New York health plan and know its plans well. We\'ll also tell you where to compare every plan available to you."}, {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."}]'),
+    ('services',
+     '"Whatever stage of life you are in, we will help you find the right plan."',
+     '"We help New Yorkers check eligibility, choose a plan and enroll, and we stay with you after you enroll."'),
+    ('services',
+     '[{"title": "Individual & Family Plans", "text": "ACA Marketplace plans, subsidies and special enrollment periods."}, {"title": "Medicare", "text": "Medicare Advantage, Supplement (Medigap) and Part D prescription plans."}, {"title": "Medicaid & CHIP", "text": "Eligibility checks and application assistance for low-cost coverage."}, {"title": "Small Business Group Plans", "text": "Affordable group health, dental and vision for your employees."}, {"title": "Dental & Vision", "text": "Stand-alone dental and vision plans for individuals and families."}, {"title": "Short-Term & Supplemental", "text": "Accident, critical illness and short-term medical options."}]',
+     '[{"title": "Check your eligibility", "text": "We look at your household, income and age to see which programs you may qualify for."}, {"title": "Choose a plan", "text": "We explain the plans we offer in plain language: costs, doctors, drug coverage and benefits."}, {"title": "Apply and enroll", "text": "We help you complete your application with NY State of Health or the plan and send your documents."}, {"title": "Medicare help", "text": "If you have Medicare, or Medicare and Medicaid, we explain the Medicare plans we offer."}, {"title": "Renewals and changes", "text": "We help you renew every year and update your coverage when your life changes."}, {"title": "Help after you enroll", "text": "ID cards, finding a doctor, billing questions: we help you get answers."}]'),
+    ('faq',
+     '[{"q": "Does it cost anything to work with a broker?", "a": "No. Brokers are paid by the insurance companies, and plan prices are the same whether you enroll with us or on your own."}, {"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."}, {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."}, {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."}]',
+     '[{"q": "Does it cost anything to work with a broker?", "a": "No. We are paid by the insurance company when you enroll, and plan prices are the same whether you enroll with us or on your own."}, {"q": "Which insurance company do you work with?", "a": "We are appointed with one insurance company, named on our Services page and at the bottom of every page, so we only offer its plans. To compare plans from every company, contact NY State of Health at 1-855-355-5777 (nystateofhealth.ny.gov). For Medicare, visit Medicare.gov or call 1-800-MEDICARE."}, {"q": "When can I enroll in a plan?", "a": "Open Enrollment runs every fall. You may also qualify for a Special Enrollment Period after life events like moving, marriage, a new baby or losing other coverage."}, {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."}, {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."}]'),
+    ('privacy',
+     'We are paid by the insurance companies whose plans you enroll in.',
+     'We are paid by the insurance company whose plan you enroll in.'),
+    ('privacy',
+     'Ask us at any time which insurance companies we represent and how we are paid.',
+     'Ask us at any time which insurance company we represent and how we are paid.'),
+    ('booking',
+     'so we can prepare quotes in advance.',
+     'so we can check your eligibility before we meet.'),
 ]
 
 

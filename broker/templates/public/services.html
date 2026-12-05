@@ -15,4 +15,27 @@
   </div>
   <div class="container center mt-lg"><a class="btn btn-primary btn-lg" href="{{ url_for('public.book') }}">Talk to a broker</a></div>
 </section>
+{% set plans = offered_plans() %}
+{% if plans %}
+<section class="section section-alt" id="plans">
+  <div class="container">
+    <h2>{{ site.carrier_name }} plans we offer</h2>
+    <p class="lead">Eligibility is decided by NY State of Health, Medicare or the plan. We'll help you find out which of these you can join.</p>
+    {% for gkey, glabel in PLAN_GROUPS.items() %}
+      {% set group = plans|selectattr('group', 'equalto', gkey)|list %}
+      {% if group %}
+        <h3 class="plan-group-title">{{ glabel }}</h3>
+        <div class="plan-grid">
+          {% for p in group %}
+            <div class="plan-card"><h4>{{ p.name }}</h4><p>{{ p.who }}</p>
+              <a class="plan-link" href="{{ url_for('public.book', topic=p.name) }}">Ask about this plan →</a></div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="disclaimer-box mt-lg">{{ carrier_disclosure() }}
+      {% if site.carrier_website %} Plan details: <a href="{{ site.carrier_website }}" rel="noopener" target="_blank">{{ site.carrier_website|replace('https://', '') }}</a>.{% endif %}</div>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

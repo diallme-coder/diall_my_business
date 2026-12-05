@@ -37,11 +37,13 @@
   <h2><span class="step-num">3</span> Tell us how we can help</h2>
   <div class="form">
     <label>What would you like to discuss?
-      <select name="topic">
-        {% for t in ['New health insurance plan','Marketplace / ACA plan','Medicare','Medicaid / CHIP','Employer or small business plan','Renewal or plan change','Billing or claims question','Other'] %}
+      {% set medicare_topics = (MEDICARE_TOPICS|list) + (medicare_plan_names()|list) %}
+      <select name="topic" data-medicare-topics="{{ medicare_topics|tojson|forceescape }}">
+        {% for t in booking_topics() %}
           <option {% if form.topic == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
       </select></label>
-    <fieldset class="fieldset soa" data-soa {% if form.topic not in MEDICARE_TOPICS %}hidden{% endif %}>
+    {% if offered_plans() %}<p class="small muted">We offer {{ site.carrier_name }} plans only. <a href="{{ url_for('public.services') }}#plans" target="_blank" rel="noopener">See the plans</a>.</p>{% endif %}
+    <fieldset class="fieldset soa" data-soa {% if not is_medicare_topic(form.topic or '') %}hidden{% endif %}>
       <legend>Medicare Scope of Appointment</legend>
       <p class="small">Medicare rules require you to choose, before your meeting, which types of products you want to discuss.
         Your broker will only discuss the products you check. You can ask for others later with a new form.</p>

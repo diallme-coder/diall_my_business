@@ -75,6 +75,12 @@
               {'label': 'Processing', 'value': en.processing, 'tone': 'warning'},
               {'label': 'Enrolled', 'value': en.enrolled, 'tone': 'success'}], 'Enrollment stages') }}
   </section>
+  {% if data.charts.by_plan %}
+  <section class="panel chart-panel">
+    <div class="panel-head"><h2>Enrolled by {{ site.carrier_name }} plan</h2></div>
+    {{ hbars(data.charts.by_plan, 'Enrolled customers by plan') }}
+  </section>
+  {% endif %}
   {% endif %}
 </div>
 {% endif %}

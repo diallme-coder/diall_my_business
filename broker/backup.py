@@ -41,18 +41,20 @@ SECRET_COLUMNS = {"users": {"password_hash"}, "tokens": {"token_hash"},
 ALLOWED_ENTRY = re.compile(r"^(manifest\.json|database\.sqlite|data\.json|customers\.csv|(documents|media)/[A-Za-z0-9_./-]+)$")
 ENROLLMENT_VALUES = ("not_enrolled", "processing", "enrolled")
 CUSTOMER_CSV_FIELDS = ["id", "first_name", "last_name", "email", "phone", "preferred_language", "enrollment_status",
-                       "enrolled_at", "is_guest", "email_verified", "is_active", "created_at"]
+                       "enrolled_at", "enrolled_plan", "enrolled_plan_name", "is_guest", "email_verified", "is_active",
+                       "created_at"]
 
 
 def _customers_csv(users):
     """Spreadsheet-friendly customer list (with enrollment stage and date) inside each backup."""
-    from .core import csv_safe
+    from .core import csv_safe, plan_name
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(CUSTOMER_CSV_FIELDS)
     for u in users:
         if u.get("role") == "customer":
-            w.writerow([csv_safe(u.get(k, "")) for k in CUSTOMER_CSV_FIELDS])
+            row = dict(u, enrolled_plan_name=plan_name(u.get("enrolled_plan") or ""))
+            w.writerow([csv_safe(row.get(k, "")) for k in CUSTOMER_CSV_FIELDS])
     return buf.getvalue()
 
 
@@ -73,6 +75,13 @@ def _validate_enrollment(conn):
         ).fetchone()[0]
         if bad_dates:
             raise BackupError(f"The backup has {bad_dates} customer(s) with an invalid enrollment date.")
+    if "enrolled_plan" in cols:
+        from .core import PLAN_CATALOG
+        keys = list(PLAN_CATALOG) + [""]
+        marks = ",".join("?" for _ in keys)
+        bad_plans = conn.execute(f"SELECT COUNT(*) FROM bk.users WHERE enrolled_plan NOT IN ({marks})", keys).fetchone()[0]
+        if bad_plans:
+            raise BackupError(f"The backup has {bad_plans} customer(s) with an unknown plan.")
 MAX_ENTRIES = 200_000
 
 

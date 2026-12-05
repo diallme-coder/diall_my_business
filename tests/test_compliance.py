@@ -43,7 +43,13 @@ def test_disclaimer_variant_when_selling_for_all(client, app):
 def test_admin_warned_until_compliance_settings_filled(client, app):
     login(client, "admin@test.io", "Admin12345!")
     page = client.get("/staff/").data
-    assert b"organizations and plans you represent" in page and b"license" in page.lower()
+    # One carrier with Medicare plans turned on: the disclaimer counts are filled in automatically
+    assert b"organizations and plans you represent" not in page and b"license" in page.lower()
+    assert b"Currently we represent 1 organization which offers 3 products in your area." in client.get("/").data
+    # Without Medicare plans on, the admin must enter the counts
+    post(client, "/admin/carrier", {"carrier_name": "MetroPlusHealth", "carrier_website": "https://metroplus.org",
+                                    "carrier_phone": "866-496-6636", "offered_plans": ["essential"]})
+    assert b"organizations and plans you represent" in client.get("/staff/").data
 
 
 def test_medicare_booking_requires_scope_of_appointment(client, app):
@@ -126,4 +132,30 @@ def test_old_overstated_claim_is_replaced(tmp_path):
     conn.execute("UPDATE pages SET content=? WHERE slug='home'", (json.dumps(content),)); conn.commit(); conn.close()
     app2 = create_app(dict(base))
     page = app2.test_client().get("/").data
-    assert b"Every major carrier" not in page and b"Several insurance companies" in page
+    assert b"Every major carrier" not in page and b"Several insurance companies" not in page
+    assert b"One health plan, known in depth" in page
+
+
+def test_single_carrier_wording_only_replaces_unedited_text(tmp_path):
+    import json, sqlite3
+    from broker import create_app
+    from broker.db import DEFAULT_PAGES
+    base = {"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "t", "ENABLE_SCHEDULER": False}
+    create_app(dict(base))
+    conn = sqlite3.connect(tmp_path / "broker.db")
+    old_items = [{"title": "Individual & Family Plans", "text": "ACA Marketplace plans, subsidies and special enrollment periods."},
+                 {"title": "Medicare", "text": "Medicare Advantage, Supplement (Medigap) and Part D prescription plans."},
+                 {"title": "Medicaid & CHIP", "text": "Eligibility checks and application assistance for low-cost coverage."},
+                 {"title": "Small Business Group Plans", "text": "Affordable group health, dental and vision for your employees."},
+                 {"title": "Dental & Vision", "text": "Stand-alone dental and vision plans for individuals and families."},
+                 {"title": "Short-Term & Supplemental", "text": "Accident, critical illness and short-term medical options."}]
+    services = dict(DEFAULT_PAGES["services"]["content"], items=old_items)
+    faq = dict(DEFAULT_PAGES["faq"]["content"], intro="Our own edited intro", items=[{"q": "Custom?", "a": "Kept."}])
+    conn.execute("UPDATE pages SET content=? WHERE slug='services'", (json.dumps(services),))
+    conn.execute("UPDATE pages SET content=? WHERE slug='faq'", (json.dumps(faq),))
+    conn.commit(); conn.close()
+    c = create_app(dict(base)).test_client()
+    page = c.get("/services").data
+    assert b"Medigap" not in page and b"Check your eligibility" in page          # untouched default: replaced
+    page = c.get("/faq").data
+    assert b"Custom?" in page and b"Our own edited intro" in page                   # admin edits: kept

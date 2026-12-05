@@ -101,7 +101,7 @@ def test_customer_progress_and_next_steps(client, app):
     book(client)
     page = client.get("/portal/").data.decode()
     assert "Your next appointment" in page and "Your request is being reviewed." in page
-    assert "Upload government id" in page
+    assert "Still needed: Government ID, Proof of New York address, Income verification" in page
     assert 'aria-valuenow="' in page
 
 

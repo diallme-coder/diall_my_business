@@ -34,6 +34,17 @@
 </section>
 {% endif %}
 
+{% set plans = offered_plans() %}
+{% if plans %}
+<section class="section plans-strip">
+  <div class="container">
+    <h2>We enroll New Yorkers in {{ site.carrier_name }} plans</h2>
+    <ul class="plan-chips">{% for p in plans %}<li><a href="{{ url_for('public.services') }}#plans">{{ p.name }}</a></li>{% endfor %}</ul>
+    <p class="small muted">{{ carrier_disclosure() }}</p>
+  </div>
+</section>
+{% endif %}
+
 {% if c.body %}
 <section class="section section-alt">
   <div class="container prose narrow">{{ c.body|md }}</div>

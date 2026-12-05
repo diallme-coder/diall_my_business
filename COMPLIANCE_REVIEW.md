@@ -53,3 +53,17 @@ The website had no Medicare disclaimer, no Scope of Appointment, no privacy noti
 - Record retention: `broker/views/customer.py` `delete_document()` (hides the file, keeps it) and `documents.removed_at`.
 - Admin warnings: `broker/core.py` `compliance_warnings()`, shown on the staff dashboard for admins.
 - Tests: `tests/test_compliance.py` (51 tests in total pass with `python -m pytest -q`).
+
+
+## Update: single carrier (MetroPlusHealth)
+The agency now offers plans from one carrier, MetroPlusHealth. Changes made in the app:
+- A single-carrier disclosure on every page and on the Services page: independent agency appointed to offer MetroPlusHealth plans; not MetroPlusHealth; only MetroPlusHealth plans offered; compare every plan through NY State of Health (1-855-355-5777). Medicare pages keep the TPMO disclaimer, which now counts 1 organization and the Medicare plans turned on.
+- Generic claims about products the agency does not sell (Medigap, Part D stand-alone, dental, short-term, small-group) were removed from the default pages.
+- Medicare plan topics trigger the Scope of Appointment.
+
+**⚖ Confirm before relying on this:**
+1. **Appointment.** Confirm you are appointed with MetroPlusHealth for every plan turned on (Medicare plans are appointed through MetroPlusHealth's field marketing organizations; the Essential Plan needs the selling agent paperwork). MetroPlusHealth's Essential Plan commission requires both a MetroPlusHealth appointment and NY State of Health certification. Turn off any plan you are not appointed for.
+2. **Medicaid, Child Health Plus, HARP, PIC, MLTC.** Confirm what a broker may do for these programs in New York (application help vs. marketing a specific plan) and whether MetroPlusHealth allows it. They are on the website as plans you "help with"; turn them off if your role is limited.
+3. **TPMO disclaimer with one carrier.** The CMS disclaimer is required for agents selling for more than one Medicare organization. Keeping it with "1 organization" is common and harmless, but follow MetroPlusHealth's marketing instructions; it can be switched off in Booking & settings.
+4. **Brand use.** Do not add MetroPlusHealth's logo, photos or marketing text, or anything that makes the site look like MetroPlusHealth's own, without written permission. Marketing materials that describe MetroPlusHealth Medicare plans may need the carrier's review and approval.
+5. **Plan descriptions.** The one-line "who it's for" texts are simplified; confirm them against MetroPlusHealth's current plan materials each year.

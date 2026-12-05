@@ -62,7 +62,7 @@
           {% if has_perm('users') %}{{ nav('admin.users', 'Users & permissions', I.user, 'admin.user') }}{% endif %}
           {% if has_perm('audit') %}{{ nav('admin.audit_log', 'Audit log', I.shield) }}{{ nav('admin.email_log', 'Email log', I.mail, 'admin.email_v') }}{% endif %}
           {% if has_perm('cms') %}{{ nav('admin.website', 'Website pages', I.globe, 'admin.page') }}{{ nav('admin.branding', 'Company & branding', I.brush) }}{% endif %}
-          {% if current_user.role == 'admin' %}{{ nav('admin.email_templates', 'Email templates', I.list, 'admin.email_template') }}{{ nav('admin.settings', 'Booking & settings', I.gear) }}{{ nav('backups.index', 'Backups', I.doc) }}{% endif %}
+          {% if current_user.role == 'admin' %}{{ nav('admin.email_templates', 'Email templates', I.list, 'admin.email_template') }}{{ nav('admin.carrier', 'Carrier & plans', I.shield) }}{{ nav('admin.settings', 'Booking & settings', I.gear) }}{{ nav('backups.index', 'Backups', I.doc) }}{% endif %}
         {% endif %}
       {% endif %}
       <div class="side-label">Account</div>

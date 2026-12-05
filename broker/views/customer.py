@@ -78,7 +78,8 @@ def book():
             return render_template("customer/book.html", page=page, form=request.form, days=_open_days()), 400
         flash("Your request was sent! We emailed you a summary and will confirm shortly.", "success")
         return redirect(url_for("customer.appointment", appt_id=appt_id))
-    return render_template("customer/book.html", page=page, form={}, days=_open_days())
+    return render_template("customer/book.html", page=page, form={"topic": request.args.get("topic", "")[:200]},
+                           days=_open_days())
 
 
 def _open_days():

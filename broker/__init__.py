@@ -88,6 +88,9 @@ def create_app(overrides=None):
         medicare_disclaimer=core.medicare_disclaimer, NON_AFFILIATION_TEXT=core.NON_AFFILIATION_TEXT,
         CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT, ENROLLMENT_STATUSES=core.ENROLLMENT_STATUSES,
         portal_palette=core.portal_palette, PORTAL_SCHEMES=core.PORTAL_SCHEMES,
+        offered_plans=core.offered_plans, carrier_disclosure=core.carrier_disclosure, plan_name=core.plan_name,
+        booking_topics=core.booking_topics, is_medicare_topic=core.is_medicare_topic, medicare_plan_names=core.medicare_plan_names,
+        PLAN_CATALOG=core.PLAN_CATALOG, PLAN_GROUPS=core.PLAN_GROUPS, NYSOH_CONTACT=core.NYSOH_CONTACT,
     )
     app.jinja_env.filters.update(
         md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,

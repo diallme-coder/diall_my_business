@@ -82,7 +82,9 @@
     // Medicare topics need a Scope of Appointment
     var topic = $("select[name=topic]", booking), soa = $("[data-soa]", booking);
     if (topic && soa) {
-      var syncSoa = function () { soa.hidden = topic.value !== "Medicare"; };
+      var medicareTopics = ["Medicare"];
+      try { medicareTopics = JSON.parse(topic.getAttribute("data-medicare-topics") || "[\"Medicare\"]"); } catch (e) { /* keep default */ }
+      var syncSoa = function () { soa.hidden = medicareTopics.indexOf(topic.value) === -1; };
       topic.addEventListener("change", syncSoa); syncSoa();
     }
     $$("input[name=appt_type]", booking).forEach(function (r) { r.addEventListener("change", updateSummary); });

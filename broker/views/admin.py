@@ -11,8 +11,8 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, 
                    url_for)
 from werkzeug.utils import secure_filename
 
-from ..core import (DEFAULT_STAFF_PERMISSIONS, HEX_RE, PERMISSIONS, PORTAL_SCHEMES, THEMES, agency_tz, audit,
-                    full_name, get_page, get_settings, save_settings)
+from ..core import (DEFAULT_STAFF_PERMISSIONS, HEX_RE, PERMISSIONS, PLAN_CATALOG, PLAN_GROUPS, PORTAL_SCHEMES, THEMES,
+                    agency_tz, audit, full_name, get_page, get_settings, save_settings)
 from ..db import DEFAULT_HOURS, execute, query, scalar, utcnow_str
 from ..security import (generate_temp_password, get_user, hash_password, password_problems, perm_required,
                         role_required)
@@ -415,6 +415,40 @@ def branding():
 # ---------------------------------------------------------------------------
 # Booking & notification settings
 # ---------------------------------------------------------------------------
+@bp.route("/carrier", methods=["GET", "POST"])
+@admin_required
+def carrier():
+    """The insurance company the agency is appointed with, and which of its plans the agency offers."""
+    if request.method == "POST":
+        f = request.form
+        name = " ".join(f.get("carrier_name", "").split())[:80]
+        website = f.get("carrier_website", "").strip()[:200]
+        phone = re.sub(r"[^0-9()+\-. ]", "", f.get("carrier_phone", ""))[:30].strip()
+        plans = [k for k in PLAN_CATALOG if k in f.getlist("offered_plans")]
+        if not name:
+            flash("Enter the insurance company's name.", "error")
+            return redirect(url_for("admin.carrier"))
+        if website and not re.match(r"^https://[\w.-]+\.[a-z]{2,}(/\S*)?$", website, re.I):
+            flash("The website must be a full https:// address.", "error")
+            return redirect(url_for("admin.carrier"))
+        if not plans:
+            flash("Choose at least one plan you are appointed to offer.", "error")
+            return redirect(url_for("admin.carrier"))
+        before = get_settings()
+        save_settings({"carrier_name": name, "carrier_website": website, "carrier_phone": phone, "offered_plans": plans})
+        added = [PLAN_CATALOG[k]["name"] for k in plans if k not in (before.get("offered_plans") or [])]
+        removed = [PLAN_CATALOG[k]["name"] for k in (before.get("offered_plans") or []) if k in PLAN_CATALOG and k not in plans]
+        detail = f"Carrier: {name}. {len(plans)} plans offered."
+        if added:
+            detail += " Added: " + ", ".join(added) + "."
+        if removed:
+            detail += " Removed: " + ", ".join(removed) + "."
+        audit("carrier_plans_updated", "cms", detail)
+        flash("Carrier and plans saved. The website, booking form and enrollment options are updated.", "success")
+        return redirect(url_for("admin.carrier"))
+    return render_template("admin/carrier.html", catalog=PLAN_CATALOG, groups=PLAN_GROUPS)
+
+
 @bp.route("/settings", methods=["GET", "POST"])
 @admin_required
 def settings():

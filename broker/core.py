@@ -323,6 +323,7 @@ APPT_STATUSES = {
 }
 DOC_CATEGORIES = {
     "government_id": "Government ID",
+    "residency": "Proof of New York address",
     "insurance": "Health insurance documents",
     "immigration": "Immigration documents",
     "income": "Income verification",
@@ -364,13 +365,21 @@ def fmt_plain_date(value):
     return f"{d.strftime('%b')} {d.day}, {d.year}"
 
 
-def set_enrollment(customer, status, enrolled_at=""):
+def set_enrollment(customer, status, enrolled_at="", plan=None):
     """Change a customer's enrollment stage. Rules:
     - enrolled: keep the existing date, or use the date given, or today (agency time zone)
     - processing / not_enrolled: clear the date (the old date stays in the audit log)
+    - plan: the plan they enrolled in (or are applying for); cleared when Not Enrolled.
+      None keeps the current plan.
     Returns (changed, message). Raises ValueError for bad input."""
     if status not in ENROLLMENT_STATUSES:
         raise ValueError("Choose Not Enrolled, Processing or Enrolled.")
+    old_plan = customer["enrolled_plan"] if "enrolled_plan" in customer.keys() else ""
+    new_plan = old_plan if plan is None else (plan or "").strip()
+    if new_plan and new_plan not in PLAN_CATALOG:
+        raise ValueError("Choose a plan from the list.")
+    if status == "not_enrolled":
+        new_plan = ""
     enrolled_at = (enrolled_at or "").strip()
     old_status, old_date = customer["enrollment_status"], customer["enrolled_at"]
     if status == "enrolled":
@@ -386,14 +395,16 @@ def set_enrollment(customer, status, enrolled_at=""):
             new_date = old_date or datetime.now(timezone.utc).astimezone(agency_tz()).date().isoformat()
     else:
         new_date = None
-    if status == old_status and new_date == old_date:
+    if status == old_status and new_date == old_date and new_plan == old_plan:
         return False, "No changes."
-    execute("UPDATE users SET enrollment_status=?, enrolled_at=? WHERE id=? AND role='customer'",
-            (status, new_date, customer["id"]))
+    execute("UPDATE users SET enrollment_status=?, enrolled_at=?, enrolled_plan=? WHERE id=? AND role='customer'",
+            (status, new_date, new_plan, customer["id"]))
     parts = [f"{ENROLLMENT_STATUSES.get(old_status, old_status)} → {ENROLLMENT_STATUSES[status]}"
              if status != old_status else f"still {ENROLLMENT_STATUSES[status]}"]
     if new_date != old_date:
         parts.append(f"enrolled date {fmt_plain_date(old_date) or 'none'} → {fmt_plain_date(new_date) or 'cleared'}")
+    if new_plan != old_plan:
+        parts.append(f"plan {plan_name(old_plan) or 'none'} → {plan_name(new_plan) or 'cleared'}")
     audit("enrollment_status_changed", "customer",
           f"{full_name(customer)} (customer #{customer['id']}): " + "; ".join(parts))
     return True, "Enrollment updated: " + "; ".join(parts) + "."
@@ -413,7 +424,91 @@ SOA_PRODUCTS = {
     "dvh": "Dental, vision or hearing products",
     "hip": "Hospital indemnity products",
 }
-MEDICARE_TOPICS = {"Medicare"}
+MEDICARE_HELP_TOPIC = "Medicare: help choosing a plan"
+MEDICARE_TOPICS = {"Medicare", MEDICARE_HELP_TOPIC}
+
+# ---------------------------------------------------------------------------
+# The insurance company (carrier) the agency works with, and its plans.
+# The agency is appointed with one carrier: MetroPlusHealth (metroplus.org).
+# Admins switch plans on or off under Carrier & plans; names follow metroplus.org.
+# ---------------------------------------------------------------------------
+PLAN_GROUPS = {
+    "individual": "Individual & family plans (through NY State of Health)",
+    "medicare": "Medicare & dual-eligible plans",
+    "special": "Special needs & long-term care",
+    "employer": "NYC employees & employer groups",
+}
+PLAN_CATALOG = {
+    "essential": {"name": "Essential Plan", "group": "individual",
+                  "who": "New Yorkers 19–64 who meet the income limits and can't get Medicaid or affordable job-based coverage."},
+    "marketplace": {"name": "Marketplace plans", "group": "individual",
+                    "who": "Individuals and families buying their own coverage, with financial help if they qualify."},
+    "chp": {"name": "Child Health Plus", "group": "individual",
+            "who": "Children and teens under 19 who qualify, whatever the family's income."},
+    "medicaid": {"name": "Medicaid Managed Care", "group": "individual",
+                 "who": "New Yorkers who qualify for Medicaid."},
+    "mp_advantage": {"name": "MetroPlus Advantage Plan (HMO D-SNP)", "group": "medicare", "medicare": True,
+                     "who": "People who have both Medicare and Medicaid."},
+    "mp_platinum": {"name": "MetroPlus Platinum Plan (HMO)", "group": "medicare", "medicare": True,
+                    "who": "People with Medicare who want a Medicare Advantage plan."},
+    "mp_ultracare": {"name": "MetroPlus UltraCare (HMO D-SNP)", "group": "medicare", "medicare": True,
+                     "who": "People who have both Medicare and Medicaid."},
+    "harp": {"name": "Enhanced (HARP) Plan", "group": "special",
+             "who": "Adults with Medicaid who need behavioral health or substance use services."},
+    "pic": {"name": "Partnership in Care (PIC) HIV SNP", "group": "special",
+            "who": "People with Medicaid who are living with HIV, and others who qualify."},
+    "mltc": {"name": "Managed Long-Term Care", "group": "special",
+             "who": "People with Medicaid who need long-term care services at home."},
+    "nyc_gold": {"name": "MetroPlusHealth Gold Plan", "group": "employer", "who": "New York City employees."},
+    "goldcare": {"name": "GoldCare Plan", "group": "employer", "who": "Large employer groups in New York City."},
+}
+NYSOH_CONTACT = "NY State of Health at nystateofhealth.ny.gov or 1-855-355-5777"
+
+
+def offered_plans(settings=None):
+    """Enabled plans, in catalogue order: list of dicts with key, name, group, who, medicare."""
+    s = settings or get_settings()
+    keys = set(s.get("offered_plans") or [])
+    return [dict(v, key=k, medicare=bool(v.get("medicare"))) for k, v in PLAN_CATALOG.items() if k in keys]
+
+
+def plan_name(key):
+    return PLAN_CATALOG.get(key, {}).get("name", "")
+
+
+def medicare_plan_names(settings=None):
+    return {p["name"] for p in offered_plans(settings) if p["medicare"]}
+
+
+def is_medicare_topic(topic, settings=None):
+    return topic in MEDICARE_TOPICS or topic in medicare_plan_names(settings)
+
+
+def booking_topics(settings=None):
+    """Topics for the booking form: the enabled plans, then general help."""
+    plans = offered_plans(settings)
+    topics = ["Not sure which plan fits me"] + [p["name"] for p in plans if not p["medicare"]]
+    medicare = [p["name"] for p in plans if p["medicare"]]
+    if medicare:
+        topics += [MEDICARE_HELP_TOPIC] + medicare
+    return topics + ["Renewal or plan change", "Question about my current plan", "Other"]
+
+
+def plan_key_for_topic(topic):
+    return next((k for k, v in PLAN_CATALOG.items() if v["name"] == topic), "")
+
+
+def carrier_disclosure(settings=None):
+    """Single-carrier disclosure shown wherever plans are presented."""
+    s = settings or get_settings()
+    carrier = s.get("carrier_name") or "the insurance company"
+    has_nysoh = any(p["group"] == "individual" for p in offered_plans(s))
+    text = (f"{s.get('agency_name', 'We')} is an independent insurance agency appointed to offer {carrier} plans. "
+            f"We are not {carrier}, and {carrier} does not run this website. We only offer {carrier} plans; "
+            f"other insurance companies may offer plans that fit you better.")
+    if has_nysoh:
+        text += f" To compare every plan available to you, contact {NYSOH_CONTACT}."
+    return text
 CONSENT_VERSION = "2026-12"
 CONTACT_CONSENT_TEXT = ("By requesting this appointment, you agree that we may contact you by phone, text or email "
                         "about this request. We will not contact you about other products unless you ask. "
@@ -429,7 +524,10 @@ def medicare_disclaimer(settings=None):
     if not s.get("medicare_disclaimer_enabled", True):
         return ""
     orgs, plans = str(s.get("tpmo_org_count") or "").strip(), str(s.get("tpmo_plan_count") or "").strip()
-    count = (f" Currently we represent {orgs} organization{'s' if orgs != '1' else ''} which offer {plans} "
+    medicare_plans = [p for p in offered_plans(s) if p["medicare"]]
+    if not (orgs and plans) and medicare_plans:      # one carrier: count its Medicare plans we offer
+        orgs, plans = "1", str(len(medicare_plans))
+    count = (f" Currently we represent {orgs} organization{'s' if orgs != '1' else ''} which offer{'' if orgs != '1' else 's'} {plans} "
              f"product{'s' if plans != '1' else ''} in your area.") if orgs and plans else ""
     contact = "Medicare.gov, 1-800-MEDICARE, or your local State Health Insurance Program (SHIP)"
     if s.get("tpmo_sells_all"):
@@ -441,7 +539,8 @@ def compliance_warnings(settings=None):
     """Settings an admin must complete before marketing (shown on the dashboard)."""
     s = settings or get_settings()
     warnings = []
-    if s.get("medicare_disclaimer_enabled", True) and not (s.get("tpmo_org_count") and s.get("tpmo_plan_count")):
+    auto_counts = any(p["medicare"] for p in offered_plans(s))
+    if s.get("medicare_disclaimer_enabled", True) and not auto_counts and not (s.get("tpmo_org_count") and s.get("tpmo_plan_count")):
         warnings.append("Enter how many insurance organizations and plans you represent (Booking & settings → "
                         "Medicare disclaimer). Medicare rules require these numbers in your website disclaimer.")
     if "0000000" in (s.get("license_text") or "") or not (s.get("license_text") or "").strip():

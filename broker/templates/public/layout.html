@@ -58,6 +58,7 @@
   </div>
   <div class="container footer-compliance">
     {% if medicare_disclaimer() %}<p class="disclaimer-strong">{{ medicare_disclaimer() }}</p>{% endif %}
+    {% if offered_plans() %}<p>{{ carrier_disclosure() }}</p>{% endif %}
     <p>{{ NON_AFFILIATION_TEXT }} <a href="{{ url_for('public.privacy') }}">Privacy notice &amp; disclosures</a></p>
   </div>
   <div class="container footer-bottom">

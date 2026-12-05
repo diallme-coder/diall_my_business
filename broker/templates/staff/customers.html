@@ -7,19 +7,23 @@
 <div class="panel">
   <nav class="pills" aria-label="Filter by enrollment">
     {% for key, label in [('', 'All'), ('enrolled', 'Enrolled'), ('processing', 'Processing'), ('not_enrolled', 'Not Enrolled')] %}
-      <a class="pill pill-{{ key or 'all' }}{{ ' on' if status == key }}" href="{{ url_for('staff.customers', enrollment=key or None, q=q or None) }}"
+      <a class="pill pill-{{ key or 'all' }}{{ ' on' if status == key }}" href="{{ url_for('staff.customers', enrollment=key or None, q=q or None, plan=plan or None) }}"
          {% if status == key %}aria-current="page"{% endif %}>{{ label }} <span class="pill-count">{{ counts.get(key or 'all', 0) }}</span></a>
     {% endfor %}
   </nav>
   <form class="filters" method="get">
     {% if status %}<input type="hidden" name="enrollment" value="{{ status }}">{% endif %}
+    <select name="plan" aria-label="Filter by plan" data-autosubmit>
+      <option value="">All {{ site.carrier_name }} plans</option>
+      {% for k, p in PLAN_CATALOG.items() if k in (site.offered_plans or []) or k == plan %}<option value="{{ k }}" {% if plan == k %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
     <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" autofocus>
     <button class="btn btn-light" type="submit">Search</button>
     <span class="muted small">{{ rows|length }} customer{{ '' if rows|length == 1 else 's' }}</span>
   </form>
   {% if rows %}
     <div class="table-wrap"><table class="table" data-table>
-      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Enrolled since</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Plan</th><th>Enrolled since</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for c in rows %}
           <tr>
@@ -31,6 +35,7 @@
             <td>{{ c.preferred_language }}</td>
             <td>{{ c.doc_count }}</td>
             <td data-sort="{{ c.last_appt or '' }}">{{ c.last_appt|short_date if c.last_appt else '—' }}</td>
+            <td class="small">{{ plan_name(c.enrolled_plan) or '—' }}</td>
             <td class="nowrap" data-sort="{{ c.enrolled_at or '' }}">{{ c.enrolled_at|plain_date if c.enrollment_status == 'enrolled' and c.enrolled_at else '—' }}</td>
             <td data-sort="{{ c.enrollment_status }}">{{ enrollment_badge(c.enrollment_status) }}</td>
             <td class="right"><a class="btn btn-light btn-sm" href="{{ url_for('staff.customer', cid=c.id) }}">Open</a></td>

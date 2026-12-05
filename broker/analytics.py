@@ -186,6 +186,11 @@ def build(scope_sql, scope_args, *, see_appointments, see_customers, is_admin):
                  hint="vs previous 7 days"),
         ]
         out["charts"]["enrollment"] = enr
+        from .core import plan_name
+        by_plan = query("SELECT enrolled_plan, COUNT(*) AS n FROM users WHERE role='customer'"
+                        " AND enrollment_status='enrolled' GROUP BY enrolled_plan ORDER BY n DESC")
+        out["charts"]["by_plan"] = [{"label": plan_name(r["enrolled_plan"]) or "Plan not recorded", "value": r["n"],
+                                     "tone": "primary" if r["enrolled_plan"] else "muted"} for r in by_plan]
         if enr["processing"]:
             out["insights"].append(_insight("info", f"{enr['processing']} customer{_s(enr['processing'])} in Processing.",
                                             "Follow up with the insurance company or the customer to finish enrollment.",
@@ -238,7 +243,7 @@ def _s(n):
 # ---------------------------------------------------------------------------
 # Customer portal: progress and next steps
 # ---------------------------------------------------------------------------
-REQUIRED_DOCS = ("government_id", "insurance", "income")
+REQUIRED_DOCS = ("government_id", "residency", "income")
 
 
 def customer_overview(user, upcoming, have_docs):
@@ -270,13 +275,20 @@ def customer_overview(user, upcoming, have_docs):
         tips.append(_insight("info", "Your request is being reviewed.", "We'll email you as soon as a broker confirms the time."))
     missing = [DOC_CATEGORIES[c] for c in required if c not in have_docs]
     if missing and (nxt or not had_consult):
-        tips.append(_insight("warning" if nxt else "info",
-                             "Upload " + ", ".join(m.lower() for m in missing) + ".",
-                             "Having them ready makes your consultation faster." if nxt else
-                             "You can upload them any time before your consultation.",
+        tips.append(_insight("warning" if nxt else "info", "Upload your documents.",
+                             "Still needed: " + ", ".join(missing) + ". " +
+                             ("Having them ready makes your consultation faster." if nxt else
+                              "You can upload them any time before your consultation."),
                              url_for("customer.documents"), "Upload"))
     if status == "processing":
         tips.append(_insight("info", "Your enrollment is being processed.", "We'll let you know when your coverage is confirmed."))
     if status == "enrolled":
-        tips.append(_insight("success", "You're enrolled.", "Contact us any time if your income, household or address changes."))
+        from .core import get_settings, plan_name
+        s = get_settings()
+        plan = plan_name(user["enrolled_plan"] if "enrolled_plan" in user.keys() else "")
+        carrier = s.get("carrier_name") or "your plan"
+        phone = f" at {s['carrier_phone']}" if s.get("carrier_phone") else ""
+        tips.append(_insight("success", f"You're enrolled{' in ' + plan if plan else ''}.",
+                             f"For your ID card, finding a doctor or a claim, call {carrier} member services{phone}. "
+                             "Tell us any time your income, household or address changes."))
     return {"steps": steps, "pct": pct, "tips": tips, "next": nxt, "docs_done": done_docs, "docs_total": len(required)}
