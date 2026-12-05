@@ -41,6 +41,19 @@
         {% for t in ['New health insurance plan','Marketplace / ACA plan','Medicare','Medicaid / CHIP','Employer or small business plan','Renewal or plan change','Billing or claims question','Other'] %}
           <option {% if form.topic == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
       </select></label>
+    <fieldset class="fieldset soa" data-soa {% if form.topic not in MEDICARE_TOPICS %}hidden{% endif %}>
+      <legend>Medicare Scope of Appointment</legend>
+      <p class="small">Medicare rules require you to choose, before your meeting, which types of products you want to discuss.
+        Your broker will only discuss the products you check. You can ask for others later with a new form.</p>
+      {% set chosen = form.getlist('soa_products') if form.getlist is defined else [] %}
+      {% for k, v in SOA_PRODUCTS.items() %}
+        <label class="check"><input type="checkbox" name="soa_products" value="{{ k }}" {% if k in chosen %}checked{% endif %}> {{ v }}</label>
+      {% endfor %}
+      <label class="check"><input type="checkbox" name="soa_agree" value="1" {% if form.soa_agree %}checked{% endif %}>
+        <span>I agree to meet with a licensed agent to discuss only the products checked above. This appointment does not
+        obligate me to enroll in a plan, does not affect my current or future Medicare enrollment, and does not
+        enroll me in a Medicare plan.</span></label>
+    </fieldset>
     <label>Comments or questions <span class="muted">(optional)</span>
       <textarea name="comments" rows="4" maxlength="2000" placeholder="e.g. household of 4, my current plan ends next month…">{{ form.comments }}</textarea></label>
   </div>

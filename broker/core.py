@@ -204,6 +204,50 @@ PERMISSIONS = {
 }
 DEFAULT_STAFF_PERMISSIONS = ["appointments", "customers", "documents", "email"]
 
+# Medicare Scope of Appointment: product types a beneficiary agrees to discuss (CMS marketing rules).
+SOA_PRODUCTS = {
+    "ma": "Medicare Advantage plans (Part C), including plans with drug coverage",
+    "pdp": "Stand-alone Medicare prescription drug plans (Part D)",
+    "medigap": "Medicare Supplement (Medigap) insurance",
+    "dvh": "Dental, vision or hearing products",
+    "hip": "Hospital indemnity products",
+}
+MEDICARE_TOPICS = {"Medicare"}
+CONSENT_VERSION = "2026-12"
+CONTACT_CONSENT_TEXT = ("By requesting this appointment, you agree that we may contact you by phone, text or email "
+                        "about this request. We will not contact you about other products unless you ask. "
+                        "Our help is free; we never charge an enrollment fee.")
+NON_AFFILIATION_TEXT = ("We are an independent, licensed insurance agency. We are not connected with or endorsed by the "
+                        "U.S. government, the federal Medicare program, or any state health insurance marketplace.")
+
+
+def medicare_disclaimer(settings=None):
+    """Third-party marketing organization (TPMO) disclaimer, 42 CFR 422.2267(e)(41).
+    Uses the agency's numbers of organizations and plans from Booking & settings."""
+    s = settings or get_settings()
+    if not s.get("medicare_disclaimer_enabled", True):
+        return ""
+    orgs, plans = str(s.get("tpmo_org_count") or "").strip(), str(s.get("tpmo_plan_count") or "").strip()
+    count = (f" Currently we represent {orgs} organization{'s' if orgs != '1' else ''} which offer {plans} "
+             f"product{'s' if plans != '1' else ''} in your area.") if orgs and plans else ""
+    contact = "Medicare.gov, 1-800-MEDICARE, or your local State Health Insurance Program (SHIP)"
+    if s.get("tpmo_sells_all"):
+        return f"{count.strip()} You can always contact {contact} for help with plan choices.".strip()
+    return f"We do not offer every plan available in your area.{count} Please contact {contact} to get information on all of your options."
+
+
+def compliance_warnings(settings=None):
+    """Settings an admin must complete before marketing (shown on the dashboard)."""
+    s = settings or get_settings()
+    warnings = []
+    if s.get("medicare_disclaimer_enabled", True) and not (s.get("tpmo_org_count") and s.get("tpmo_plan_count")):
+        warnings.append("Enter how many insurance organizations and plans you represent (Booking & settings → "
+                        "Medicare disclaimer). Medicare rules require these numbers in your website disclaimer.")
+    if "0000000" in (s.get("license_text") or "") or not (s.get("license_text") or "").strip():
+        warnings.append("Replace the sample license line with your real agency license and NPN numbers "
+                        "(Logo, colors & themes → License / NPN line).")
+    return warnings
+
 
 # ---------------------------------------------------------------------------
 # Audit log

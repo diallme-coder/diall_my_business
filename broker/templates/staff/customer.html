@@ -51,7 +51,7 @@
         <div class="table-wrap"><table class="table">
           <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
           <tbody>{% for d in docs %}<tr>
-            <td>📄 {{ d.original_name }}<div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
+            <td>📄 {{ d.original_name }}{% if d.removed_at %} <span class="badge badge-cancelled">Removed by customer</span>{% endif %}<div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
             <td>{{ DOC_CATEGORIES.get(d.category) }}</td><td>{{ d.created_at|short_date }}</td>
             <td class="right nowrap"><a href="{{ url_for('customer.document_file', doc_id=d.id) }}" target="_blank" rel="noopener">View</a> · <a href="{{ url_for('customer.document_file', doc_id=d.id, download=1) }}">Download</a></td></tr>{% endfor %}</tbody>
         </table></div>

@@ -161,6 +161,7 @@ def _event_body(provider, appt):
         f"Type: {kind}",
         f"Topic: {appt['topic'] or '-'}",
         f"Comments: {appt['customer_comments'] or '-'}",
+        *([f"MEDICARE SCOPE OF APPOINTMENT (discuss only these): {appt['soa_products']}"] if appt["soa_products"] else []),
         f"Portal: {current_app.config['PUBLIC_BASE_URL']}/staff/appointments/{appt['id']}",
     ]
     if appt["appt_type"] == "in_person":

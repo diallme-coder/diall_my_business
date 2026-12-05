@@ -74,6 +74,12 @@
         .catch(function () { slotsBox.innerHTML = '<p class="muted">Could not load times. Please refresh the page.</p>'; });
     }
     $$(".day-btn", booking).forEach(function (btn) { btn.addEventListener("click", function () { loadSlots(btn); }); });
+    // Medicare topics need a Scope of Appointment
+    var topic = $("select[name=topic]", booking), soa = $("[data-soa]", booking);
+    if (topic && soa) {
+      var syncSoa = function () { soa.hidden = topic.value !== "Medicare"; };
+      topic.addEventListener("change", syncSoa); syncSoa();
+    }
     $$("input[name=appt_type]", booking).forEach(function (r) { r.addEventListener("change", updateSummary); });
     var first = $(".day-btn", booking);
     if (first) loadSlots(first);

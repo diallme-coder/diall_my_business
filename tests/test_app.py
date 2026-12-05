@@ -111,7 +111,8 @@ def first_open_slot(client):
 
 def book(client, appt_type="video"):
     value, _ = first_open_slot(client)
-    r = post(client, "/portal/book", {"start": value, "appt_type": appt_type, "topic": "Medicare", "comments": "Hello"})
+    r = post(client, "/portal/book", {"start": value, "appt_type": appt_type, "topic": "Medicare", "comments": "Hello",
+                                      "soa_products": ["ma", "pdp"], "soa_agree": "1"})
     assert r.status_code == 302, r.data
     return int(r.headers["Location"].rsplit("/", 1)[-1]), value
 
@@ -473,6 +474,7 @@ def guest_book(client, email="guest@test.io", **extra):
     client.get("/book")
     value, _ = first_open_slot(client)
     data = {"start": value, "appt_type": "phone", "topic": "Medicare", "comments": "Call me after 3",
+            "soa_products": ["medigap"], "soa_agree": "1",
             "first_name": "Gina", "last_name": "Guest", "email": email, "phone": "(555) 222-3333",
             "consent": "1", "website": ""}
     data.update(extra)

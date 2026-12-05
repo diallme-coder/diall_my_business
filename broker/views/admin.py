@@ -288,9 +288,11 @@ PAGE_SCHEMAS = {
             ("items", "Questions", "list:q=Question,a=Answer")],
     "booking": [("heading", "Heading", "text"), ("intro", "Introduction", "textarea"),
                 ("body", "Instructions shown on the booking page", "markdown")],
+    "privacy": [("heading", "Heading", "text"), ("intro", "Introduction", "textarea"),
+                ("body", "Privacy notice & disclosures", "markdown")],
 }
 PAGE_URLS = {"home": "public.home", "about": "public.about", "services": "public.services",
-             "contact": "public.contact", "faq": "public.faq", "booking": "public.book"}
+             "contact": "public.contact", "faq": "public.faq", "booking": "public.book", "privacy": "public.privacy"}
 
 
 def save_image(file, prefix):
@@ -432,6 +434,10 @@ def settings():
                 "staff_notify_email": f.get("staff_notify_email", "").strip(),
                 "allow_guest_booking": bool(f.get("allow_guest_booking")),
                 "guest_link_days": max(1, min(365, int(f.get("guest_link_days", 30) or 30))),
+                "medicare_disclaimer_enabled": bool(f.get("medicare_disclaimer_enabled")),
+                "tpmo_org_count": re.sub(r"[^0-9]", "", f.get("tpmo_org_count", ""))[:4],
+                "tpmo_plan_count": re.sub(r"[^0-9]", "", f.get("tpmo_plan_count", ""))[:5],
+                "tpmo_sells_all": bool(f.get("tpmo_sells_all")),
             }
         except ValueError:
             flash("Please enter whole numbers.", "error")

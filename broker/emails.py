@@ -9,8 +9,8 @@ from email.utils import make_msgid
 from flask import current_app, g, has_request_context
 from markupsafe import escape
 
-from .core import (APPT_TYPES, audit, fmt_date, fmt_datetime, fmt_time, full_name, get_settings,
-                   render_text, strip_text, theme_vars)
+from .core import (APPT_TYPES, NON_AFFILIATION_TEXT, audit, fmt_date, fmt_datetime, fmt_time, full_name, get_settings,
+                   medicare_disclaimer, render_text, strip_text, theme_vars)
 from .db import connect, execute, query, utcnow_str
 
 
@@ -104,13 +104,16 @@ def wrap_html(subject, body_markdown):
     content = content.replace("<ul>", '<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7;">')
     content = content.replace("<h3>", f'<h3 style="margin:18px 0 8px;color:{t["primary_dark"]};">')
     address = str(escape(s.get("contact_address", ""))).replace("\n", "<br>")
+    # Medicare rules require the disclaimer in electronic communications too.
+    legal = escape(" ".join(x for x in (medicare_disclaimer(s), NON_AFFILIATION_TEXT, s.get("license_text", "")) if x))
     return f"""<!DOCTYPE html><html><body style="margin:0;background:#f1f3f7;font-family:Segoe UI,Arial,sans-serif;color:#1e2433;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f7;padding:24px 0;"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;">
 <tr><td style="background:{t['primary']};padding:20px 28px;color:#ffffff;font-size:20px;font-weight:700;">{escape(s.get('agency_name', ''))}</td></tr>
 <tr><td style="padding:28px;font-size:15px;">{content}</td></tr>
 <tr><td style="padding:18px 28px;background:#f7f8fb;color:#6b7385;font-size:12px;line-height:1.5;">
-{escape(s.get('agency_name', ''))} &middot; {escape(s.get('contact_phone', ''))} &middot; {escape(s.get('contact_email', ''))}<br>{address}</td></tr>
+{escape(s.get('agency_name', ''))} &middot; {escape(s.get('contact_phone', ''))} &middot; {escape(s.get('contact_email', ''))}<br>{address}
+<p style="margin:10px 0 0;">{legal}</p></td></tr>
 </table></td></tr></table></body></html>"""
 
 
@@ -173,7 +176,8 @@ def send_email(to_email, subject, body_markdown, template_key="", user_id=None, 
                log_action=True):
     """Queue an email, record it (with one-time links hidden) in the email log and audit log, deliver it."""
     html = wrap_html(subject, body_markdown)
-    text = strip_text(body_markdown)
+    legal = " ".join(x for x in (medicare_disclaimer(), NON_AFFILIATION_TEXT) if x)
+    text = strip_text(body_markdown) + ("\n\n--\n" + legal if legal else "")
     if current_app.config.get("TESTING"):  # tests read real links from an in-memory outbox
         current_app.extensions.setdefault("outbox", []).append(
             {"to": to_email, "subject": subject, "text": text, "template": template_key})

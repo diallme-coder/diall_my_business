@@ -17,7 +17,7 @@
               <td>{{ DOC_CATEGORIES.get(d.category, d.category) }}</td>
               <td>{{ d.created_at|short_date }}</td>
               <td class="right">
-                <form method="post" action="{{ url_for('customer.delete_document', doc_id=d.id) }}" data-confirm="Delete {{ d.original_name }}?">{{ csrf() }}<button class="link-btn danger" type="submit">Delete</button></form>
+                <form method="post" action="{{ url_for('customer.delete_document', doc_id=d.id) }}" data-confirm="Remove {{ d.original_name }} from your list? We keep a copy only as long as the law requires.">{{ csrf() }}<button class="link-btn danger" type="submit">Remove</button></form>
               </td>
             </tr>
           {% endfor %}
@@ -44,14 +44,14 @@
         <label>Note <span class="muted">(optional)</span><input name="description" maxlength="300" placeholder="e.g. 2025 W-2 for both spouses"></label>
         <button class="btn btn-primary btn-block" type="submit">Upload securely</button>
       </form>
-      <p class="small muted mt-sm">🔒 Your files are private. Only you and authorized agency staff can see them.</p>
+      <p class="small muted mt-sm">🔒 Your files are private. Only you and authorized agency staff can see them, and we use them only to help with your health coverage. <a href="{{ url_for('public.privacy') }}">Privacy notice</a></p>
     </section>
     <section class="panel">
       <h3>What to upload</h3>
       <ul class="small plain-list">
         <li><strong>Government ID:</strong> driver's license, passport or state ID</li>
         <li><strong>Health insurance:</strong> current insurance cards, notices, plan letters</li>
-        <li><strong>Immigration:</strong> green card, work permit, visa or I-94</li>
+        <li><strong>Immigration:</strong> green card, work permit, visa or I-94, <em>only for the people applying for coverage</em>. Family members who aren't applying don't need to share their immigration status.</li>
         <li><strong>Income:</strong> recent pay stubs, W-2, tax return or benefit letters</li>
       </ul>
     </section>

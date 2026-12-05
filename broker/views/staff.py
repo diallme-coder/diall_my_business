@@ -6,7 +6,8 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from .. import appointments as svc
 from .. import calendar_sync
-from ..core import (APPT_STATUSES, DOC_CATEGORIES, agency_tz, audit, full_name, notify, to_db)
+from ..core import (APPT_STATUSES, DOC_CATEGORIES, SOA_PRODUCTS, agency_tz, audit, compliance_warnings, full_name,
+                    notify, to_db)
 from ..db import execute, query, scalar, utcnow_str
 from ..emails import appointment_values, base_values, get_template, render_template_email, send_email
 from ..security import has_perm, perm_required, role_required
@@ -83,12 +84,13 @@ def dashboard():
     }
     mine = query(APPT_SELECT + " WHERE a.broker_id=? AND a.status='confirmed' AND a.start_at >= ? ORDER BY a.start_at LIMIT 5",
                  (g.user["id"], utcnow_str()))
+    warnings = compliance_warnings() if g.user["role"] == "admin" else []
     if not has_perm("appointments"):
         today, upcoming, pending, mine = [], [], [], []
     if not has_perm("customers"):
         activity = []
     return render_template("staff/dashboard.html", today=today, upcoming=upcoming, pending=pending,
-                           activity=activity, stats=stats, mine=mine)
+                           activity=activity, stats=stats, mine=mine, warnings=warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -140,7 +142,8 @@ def appointment(appt_id):
     other = query("SELECT * FROM appointments WHERE customer_id=? AND id<>? ORDER BY start_at DESC LIMIT 5",
                   (appt["customer_id"], appt_id))
     local = datetime.fromisoformat(appt["start_at"]).replace(tzinfo=timezone.utc).astimezone(agency_tz())
-    return render_template("staff/appointment.html", appt=appt, notes=notes, history=history, customer=customer,
+    soa = [SOA_PRODUCTS.get(k, k) for k in (appt["soa_products"] or "").split(",") if k]
+    return render_template("staff/appointment.html", appt=appt, soa=soa, notes=notes, history=history, customer=customer,
                            docs=docs, other=other, brokers=_brokers(),
                            local_value=local.strftime("%Y-%m-%dT%H:%M"),
                            connections=query("SELECT provider FROM calendar_connections WHERE user_id=?",

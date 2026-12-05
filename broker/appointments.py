@@ -87,9 +87,21 @@ def _email_customer(appt, template, with_invite=None):
     return customer, values
 
 
-def request_appointment(customer, start_value, appt_type, topic, comments, actor=None):
+def request_appointment(customer, start_value, appt_type, topic, comments, actor=None,
+                        soa_products=None, soa_agreed=False):
+    """Create a pending request. Medicare topics need a Scope of Appointment (product types agreed
+    in writing before the meeting, CMS marketing rules)."""
+    from .core import CONSENT_VERSION, MEDICARE_TOPICS, SOA_PRODUCTS
     if appt_type not in APPT_TYPES:
         raise BookingError("Please choose an appointment type.")
+    soa = [p for p in (soa_products or []) if p in SOA_PRODUCTS]
+    if topic in MEDICARE_TOPICS:
+        if not soa:
+            raise BookingError("For a Medicare appointment, please choose which types of products you'd like to discuss.")
+        if not soa_agreed:
+            raise BookingError("Please confirm the Medicare Scope of Appointment.")
+    else:
+        soa = []
     try:
         start = parse_utc(start_value)
     except (ValueError, TypeError):
@@ -104,14 +116,18 @@ def request_appointment(customer, start_value, appt_type, topic, comments, actor
     now = utcnow_str()
     appt_id = execute(
         "INSERT INTO appointments(customer_id, start_at, end_at, appt_type, status, topic, customer_comments,"
-        " manage_token, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?,?,?,?,?)",
+        " manage_token, soa_products, soa_agreed_at, contact_consent, created_at, updated_at)"
+        " VALUES (?,?,?,?, 'pending', ?,?,?,?,?,?,?,?)",
         (customer["id"], start_value, to_db(start + timedelta(minutes=minutes)), appt_type,
-         topic.strip()[:200], comments.strip()[:2000], secrets.token_urlsafe(24), now, now),
+         topic.strip()[:200], comments.strip()[:2000], secrets.token_urlsafe(24), ",".join(soa),
+         now if soa else None, CONSENT_VERSION, now, now),
     )
     appt = _get(appt_id)
     audit("appointment_requested", "appointment",
           f"#{appt_id} {APPT_TYPES[appt_type]} on {fmt_datetime(start_value)}"
-          + (" (guest, no account)" if customer["is_guest"] else ""), user=actor)
+          + (" (guest, no account)" if customer["is_guest"] else "")
+          + (f" · Medicare Scope of Appointment: {', '.join(soa)}" if soa else "")
+          + f" · contact consent v{CONSENT_VERSION}", user=actor)
     _, values = _email_customer(appt, "appointment_requested")
     if not customer["is_guest"]:  # guests have no portal; their email carries a private link
         notify(customer["id"], "Appointment requested",

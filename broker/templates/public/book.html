@@ -23,6 +23,7 @@
     </div>
 
     {% if c.body %}<div class="panel prose">{{ c.body|md }}</div>{% endif %}
+    {% if medicare_disclaimer() %}<div class="disclaimer-box">{{ medicare_disclaimer() }}</div>{% endif %}
 
     <form method="post" class="booking" data-booking id="guest-booking">
       {{ csrf() }}
@@ -44,7 +45,9 @@
               </select></label>
           </div>
           <label class="check"><input type="checkbox" name="consent" value="1" {% if form.consent %}checked{% endif %} required>
-            <span>I agree that {{ site.agency_name }} may store my information to contact me about health insurance.</span></label>
+            <span>I agree that {{ site.agency_name }} may store my information to help me with health insurance, as described in the
+              <a href="{{ url_for('public.privacy') }}" target="_blank" rel="noopener">privacy notice</a>.</span></label>
+          <p class="small muted">{{ CONTACT_CONSENT_TEXT }}</p>
           <div class="booking-summary" data-summary hidden></div>
           <div class="form-actions">
             <button class="btn btn-primary btn-lg" type="submit" data-submit {% if not days %}disabled{% endif %}>Request appointment</button>

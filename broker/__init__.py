@@ -74,7 +74,9 @@ def create_app(overrides=None):
     app.jinja_env.globals.update(
         csrf_token=security.csrf_token, has_perm=security.has_perm, full_name=core.full_name,
         APPT_TYPES=core.APPT_TYPES, APPT_STATUSES=core.APPT_STATUSES, DOC_CATEGORIES=core.DOC_CATEGORIES,
-        PERMISSIONS=core.PERMISSIONS,
+        PERMISSIONS=core.PERMISSIONS, SOA_PRODUCTS=core.SOA_PRODUCTS, MEDICARE_TOPICS=core.MEDICARE_TOPICS,
+        medicare_disclaimer=core.medicare_disclaimer, NON_AFFILIATION_TEXT=core.NON_AFFILIATION_TEXT,
+        CONTACT_CONSENT_TEXT=core.CONTACT_CONSENT_TEXT,
     )
     app.jinja_env.filters.update(
         md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,

@@ -1,0 +1,15 @@
+{% extends "public/layout.html" %}
+{% set c = page.content %}
+{% block title %}{{ page.title }} · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
+<section class="section">
+  <div class="container narrow prose">
+    {{ c.body|md }}
+    <h3>Contact</h3>
+    <p>{{ site.agency_name }} · <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a> · <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a><br>
+      {{ site.contact_address|replace('\n', '<br>'|safe) }}</p>
+    <p class="small muted">{{ site.license_text }}</p>
+  </div>
+</section>
+{% endblock %}

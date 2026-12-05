@@ -28,6 +28,20 @@
     <label>Time zone<select name="timezone">{% for z in zones %}<option {% if z == site.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
   </section>
   <section class="panel">
+    <h2>Medicare disclaimer</h2>
+    <p class="muted small">Medicare rules (42 CFR 422.2267(e)(41)) require agencies that sell for more than one Medicare plan organization to
+      show this disclaimer on the website and in emails. Update the numbers whenever your carrier contracts change.</p>
+    <label class="check"><input type="checkbox" name="medicare_disclaimer_enabled" value="1" {% if site.medicare_disclaimer_enabled %}checked{% endif %}>
+      <span>Show the Medicare disclaimer (turn off only if you don't sell Medicare plans)</span></label>
+    <div class="grid-3">
+      <label>Number of organizations you represent<input name="tpmo_org_count" inputmode="numeric" value="{{ site.tpmo_org_count }}"></label>
+      <label>Number of plans they offer in your area<input name="tpmo_plan_count" inputmode="numeric" value="{{ site.tpmo_plan_count }}"></label>
+      <label class="check" style="align-self:end"><input type="checkbox" name="tpmo_sells_all" value="1" {% if site.tpmo_sells_all %}checked{% endif %}>
+        <span>We sell for <strong>every</strong> Medicare plan organization in our area</span></label>
+    </div>
+    <div class="disclaimer-box">Preview: {{ medicare_disclaimer() or 'Disclaimer turned off' }}</div>
+  </section>
+  <section class="panel">
     <h2>Booking without an account</h2>
     <label class="check"><input type="checkbox" name="allow_guest_booking" value="1" {% if site.allow_guest_booking %}checked{% endif %}>
       <span>Let visitors request an appointment with just their name, email and phone (no account).

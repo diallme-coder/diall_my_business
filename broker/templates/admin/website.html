@@ -6,6 +6,12 @@
   <p class="muted">Edit your website text and images. Changes are published as soon as you save; no coding needed.</p>
   <a class="btn btn-light" href="{{ url_for('admin.branding') }}">Logo, colors &amp; themes →</a>
 </div>
+<div class="banner banner-warning small">
+  <strong>Before publishing changes:</strong> don't say you offer every plan or every carrier, or that a plan is the "best" or "#1",
+  unless you can prove it. Don't use the Medicare, CMS or NY State of Health names or logos in a way that suggests you are connected with
+  them (NY State of Health branding needs advance approval). Don't promise gifts or incentives to enroll. Have your compliance
+  contact or attorney review new marketing text.
+</div>
 <div class="page-cards">
   {% for p in pages %}
     <div class="panel page-card">

@@ -269,6 +269,11 @@ DEFAULT_SETTINGS = {
     "office_location": "123 Main Street, Suite 200, New York, NY 10001",
     "allow_guest_booking": True,
     "guest_link_days": 30,
+    # Medicare third-party marketing (TPMO) disclaimer, 42 CFR 422.2267(e)(41)
+    "medicare_disclaimer_enabled": True,
+    "tpmo_org_count": "",
+    "tpmo_plan_count": "",
+    "tpmo_sells_all": False,
 }
 
 DEFAULT_PAGES = {
@@ -281,7 +286,7 @@ DEFAULT_PAGES = {
             "cta_text": "Book a free consultation",
             "highlights": [
                 {"title": "Free expert guidance", "text": "Our licensed brokers are paid by carriers, so our help costs you nothing."},
-                {"title": "Every major carrier", "text": "We compare plans side by side so you see the full picture."},
+                {"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."},
                 {"title": "Help all year", "text": "Claims, renewals, life changes: we stay with you after you enroll."},
             ],
             "body": "## How it works\n- **Book** a consultation online: in person, by phone or by video.\n- **Upload** your documents securely through your customer portal.\n- **Enroll** with a broker who explains every option in plain language.",
@@ -330,6 +335,14 @@ DEFAULT_PAGES = {
                 {"q": "What documents should I bring?", "a": "A government-issued ID, proof of income (pay stubs or a tax return), any current insurance cards and, if applicable, immigration documents. You can upload them securely in your portal."},
                 {"q": "Can I meet by phone or video?", "a": "Yes. When you book, choose in-person, phone call or video meeting."},
             ],
+        },
+    },
+    "privacy": {
+        "title": "Privacy & Disclosures",
+        "content": {
+            "heading": "Privacy notice & disclosures",
+            "intro": "How we collect, use and protect your information. Please have this notice reviewed by your attorney before relying on it.",
+            "body": "## Who we are\nWe are an independent, licensed health insurance agency. We are not connected with or endorsed by the U.S. government, the federal Medicare program, or any state health insurance marketplace.\n\n## What we collect\n- Contact details (name, email, phone, address, preferred language)\n- Information needed to check eligibility and enroll you in coverage, such as household size, income, current coverage, and identity and immigration documents for the people applying\n- Appointment details, notes from your consultation, and messages we send you\n\n## How we use it\n- Only to answer your questions, check your eligibility, and help you apply for and keep health coverage\n- We do **not** sell your information or share it with other agencies or marketers\n- We share information only with the insurance company or program you choose to apply to, or when the law requires it\n\n## Immigration documents\nImmigration documents are only needed for the people applying for coverage. Family members who are not applying do not need to tell us their immigration status. We use these documents only to help determine eligibility for health coverage.\n\n## How we contact you\nWe contact you by phone, text or email only about requests you make. You can ask us to stop at any time. We do not make unsolicited sales calls or visit homes uninvited.\n\n## How we protect and keep your information\n- Documents are stored privately, and only authorized staff can open them. Every access is logged.\n- We keep records for as long as the law and our agreements with insurance programs require (which can be 10 years or more), then delete them securely.\n\n## How we are paid\nOur help is free to you. We are paid by the insurance companies whose plans you enroll in. We never charge an enrollment fee. Ask us at any time which insurance companies we represent and how we are paid.\n\n## Medicare\nWe do not offer every plan available in your area. You can always get information on all of your options at Medicare.gov, 1-800-MEDICARE (TTY 1-877-486-2048), or your local State Health Insurance Assistance Program (SHIP).\n\n## Contact us\nQuestions or requests about your information: use the contact details at the bottom of this page.",
         },
     },
     "booking": {
@@ -390,9 +403,20 @@ COLUMN_MIGRATIONS = [
     ("users", "is_guest", "INTEGER NOT NULL DEFAULT 0"),
     ("appointments", "manage_token", "TEXT"),
     ("documents", "appointment_id", "INTEGER REFERENCES appointments(id) ON DELETE SET NULL"),
+    ("documents", "removed_at", "TEXT"),                    # hidden by the customer, kept for record retention
+    ("appointments", "soa_products", "TEXT NOT NULL DEFAULT ''"),   # Medicare Scope of Appointment
+    ("appointments", "soa_agreed_at", "TEXT"),
+    ("appointments", "contact_consent", "TEXT NOT NULL DEFAULT ''"),
 ]
 POST_MIGRATION_SQL = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_appt_manage_token ON appointments(manage_token)",
+]
+
+
+# Old default wording replaced only if the admin never changed it (compliance: no overstated claims).
+CONTENT_FIXES = [
+    ("home", '{"title": "Every major carrier", "text": "We compare plans side by side so you see the full picture."}',
+     '{"title": "Several insurance companies", "text": "We compare plans from the insurance companies we work with, so you can see your options side by side."}'),
 ]
 
 
@@ -403,6 +427,10 @@ def migrate(conn):
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
     for sql in POST_MIGRATION_SQL:
         conn.execute(sql)
+    for slug, old, new in CONTENT_FIXES:
+        row = conn.execute("SELECT content FROM pages WHERE slug=?", (slug,)).fetchone()
+        if row and old in row[0]:
+            conn.execute("UPDATE pages SET content=? WHERE slug=?", (row[0].replace(old, new), slug))
 
 
 def init_db(app):

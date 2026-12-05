@@ -41,7 +41,7 @@ def dashboard():
                      " AND a.start_at >= ? ORDER BY a.start_at", (uid, now))
     history = query("SELECT * FROM appointments WHERE customer_id=? AND (status NOT IN ('pending','confirmed') OR start_at < ?)"
                     " ORDER BY start_at DESC LIMIT 5", (uid, now))
-    docs = query("SELECT * FROM documents WHERE customer_id=? ORDER BY id DESC", (uid,))
+    docs = query("SELECT * FROM documents WHERE customer_id=? AND removed_at IS NULL ORDER BY id DESC", (uid,))
     have = {d["category"] for d in docs}
     notes = query("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 6", (uid,))
     return render_template("customer/dashboard.html", upcoming=upcoming, history=history, docs=docs[:5],
@@ -60,7 +60,8 @@ def book():
         try:
             appt_id = svc.request_appointment(
                 g.user, request.form.get("start", ""), request.form.get("appt_type", ""),
-                request.form.get("topic", ""), request.form.get("comments", ""))
+                request.form.get("topic", ""), request.form.get("comments", ""),
+                soa_products=request.form.getlist("soa_products"), soa_agreed=bool(request.form.get("soa_agree")))
         except svc.BookingError as exc:
             flash(str(exc), "error")
             return render_template("customer/book.html", page=page, form=request.form, days=_open_days()), 400
@@ -210,7 +211,8 @@ def documents():
             notify_staff("New documents uploaded", f"{full_name(g.user)} · {DOC_CATEGORIES.get(category, '')}",
                          f"/staff/customers/{g.user['id']}")
         return redirect(url_for("customer.documents"))
-    docs = query("SELECT * FROM documents WHERE customer_id=? ORDER BY id DESC", (g.user["id"],))
+    docs = query("SELECT * FROM documents WHERE customer_id=? AND removed_at IS NULL ORDER BY id DESC",
+                 (g.user["id"],))
     have = {d["category"] for d in docs}
     return render_template("customer/documents.html", docs=docs, have=have)
 
@@ -218,15 +220,15 @@ def documents():
 @bp.route("/documents/<int:doc_id>/delete", methods=["POST"])
 @customer_required
 def delete_document(doc_id):
-    doc = query("SELECT * FROM documents WHERE id=? AND customer_id=?", (doc_id, g.user["id"]), one=True)
+    doc = query("SELECT * FROM documents WHERE id=? AND customer_id=? AND removed_at IS NULL",
+                (doc_id, g.user["id"]), one=True)
     if not doc:
         abort(404)
-    path = os.path.join(current_app.config["UPLOAD_DIR"], doc["stored_name"])
-    if os.path.exists(path):
-        os.remove(path)
-    execute("DELETE FROM documents WHERE id=?", (doc_id,))
-    audit("document_deleted", "document", f"{doc['original_name']} deleted by customer")
-    flash("Document removed.", "success")
+    # Brokers must keep enrollment records (NY State of Health agreement, item 8), so the file is
+    # hidden from the customer's list but kept. An admin can delete it after the retention period.
+    execute("UPDATE documents SET removed_at=? WHERE id=?", (utcnow_str(), doc_id))
+    audit("document_removed_by_customer", "document", f"{doc['original_name']} removed from list by customer")
+    flash("Document removed from your list. We keep a copy only as long as the law requires.", "success")
     return redirect(url_for("customer.documents"))
 
 
@@ -237,7 +239,7 @@ def document_file(doc_id):
     doc = query("SELECT * FROM documents WHERE id=?", (doc_id,), one=True)
     if not doc:
         abort(404)
-    is_owner = g.user["role"] == "customer" and doc["customer_id"] == g.user["id"]
+    is_owner = g.user["role"] == "customer" and doc["customer_id"] == g.user["id"] and not doc["removed_at"]
     is_staff = g.user["role"] in ("staff", "admin") and has_perm("documents")
     if not (is_owner or is_staff):
         abort(403)

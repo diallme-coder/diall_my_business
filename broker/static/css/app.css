@@ -352,3 +352,11 @@ details > summary { cursor: pointer; font-weight: 600; }
 .hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .badge-guest { background: #eef0f4; color: #4a5468; }
 @media (max-width: 900px) { .book-choice { grid-template-columns: 1fr; } }
+
+/* Compliance disclaimers */
+.footer-compliance { border-top: 1px solid rgba(255,255,255,.1); margin-top: 2rem; padding-top: 1.2rem; font-size: .85rem; color: #c9d1e0; }
+.footer-compliance p { margin: 0 0 .5rem; } .footer-compliance a { text-decoration: underline; }
+.disclaimer-strong { color: #fff; font-weight: 600; }
+.disclaimer-box { border: 1px solid var(--border); border-left: 4px solid var(--accent); background: var(--surface); border-radius: 6px; padding: .8rem 1rem; margin: 0 0 1.25rem; font-size: .92rem; }
+.soa { margin-top: .5rem; background: color-mix(in srgb, var(--primary) 4%, #fff); }
+.soa[hidden] { display: none; }

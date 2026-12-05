@@ -23,7 +23,8 @@
 
       <section class="panel">
         <h2>Send documents</h2>
-        <p class="small muted">Upload your ID, income and insurance documents so your broker can prepare before the meeting.</p>
+        <p class="small muted">Upload your ID, income and insurance documents so your broker can prepare before the meeting.
+          Immigration documents are only needed for the people applying for coverage. <a href="{{ url_for('public.privacy') }}">Privacy notice</a></p>
         <form method="post" enctype="multipart/form-data" class="form">
           {{ csrf() }}<input type="hidden" name="action" value="upload">
           <div class="grid-2">

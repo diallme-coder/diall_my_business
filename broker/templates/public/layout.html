@@ -52,8 +52,13 @@
       <p><a href="{{ url_for('public.services') }}">Services</a><br>
          <a href="{{ url_for('public.faq') }}">FAQ</a><br>
          <a href="{{ url_for('public.book') }}">Book a consultation</a><br>
-         <a href="{{ url_for('auth.login') }}">Customer portal</a></p>
+         <a href="{{ url_for('auth.login') }}">Customer portal</a><br>
+         <a href="{{ url_for('public.privacy') }}">Privacy &amp; disclosures</a></p>
     </div>
+  </div>
+  <div class="container footer-compliance">
+    {% if medicare_disclaimer() %}<p class="disclaimer-strong">{{ medicare_disclaimer() }}</p>{% endif %}
+    <p>{{ NON_AFFILIATION_TEXT }} <a href="{{ url_for('public.privacy') }}">Privacy notice &amp; disclosures</a></p>
   </div>
   <div class="container footer-bottom">
     <span>&copy; {{ site.agency_name }}</span><span>{{ site.license_text }}</span>

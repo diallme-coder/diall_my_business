@@ -4,6 +4,7 @@
 {% block content %}
 <section class="page-hero"><div class="container"><h1>{{ c.heading }}</h1><p class="lead">{{ c.intro }}</p></div></section>
 <section class="section">
+  {% if medicare_disclaimer() %}<div class="container"><div class="disclaimer-box">{{ medicare_disclaimer() }}</div></div>{% endif %}
   <div class="container cards-3">
     {% for s in c["items"] %}
       <div class="service-card">

@@ -7,12 +7,14 @@
   <h1 class="h2">{{ c.heading }}</h1>
   <p class="muted">{{ c.intro }}</p>
   {% if c.body %}<div class="callout prose">{{ c.body|md }}</div>{% endif %}
+  {% if medicare_disclaimer() %}<div class="disclaimer-box">{{ medicare_disclaimer() }}</div>{% endif %}
 </div>
 <form method="post" class="booking" data-booking>
   {{ csrf() }}
   {% include "partials/booking_fields.html" %}
   <div class="panel">
     <div class="booking-summary" data-summary hidden></div>
+    <p class="small muted">{{ CONTACT_CONSENT_TEXT }}</p>
     <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit" data-submit {% if not days %}disabled{% endif %}>Request appointment</button></div>
   </div>
 </form>

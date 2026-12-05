@@ -52,6 +52,12 @@ def contact():
     return render_template("public/contact.html", page=_page("contact"))
 
 
+@bp.route("/privacy")
+@public
+def privacy():
+    return render_template("public/privacy.html", page=_page("privacy"))
+
+
 @bp.route("/healthz")
 @public
 def healthz():
@@ -144,7 +150,8 @@ def _guest_booking(page):
     g.actor = {"id": user["id"], "email": user["email"], "role": "guest"}
     try:
         appt_id = svc.request_appointment(user, f.get("start", ""), f.get("appt_type", ""),
-                                          f.get("topic", ""), f.get("comments", ""))
+                                          f.get("topic", ""), f.get("comments", ""),
+                                          soa_products=f.getlist("soa_products"), soa_agreed=bool(f.get("soa_agree")))
     except svc.BookingError as exc:
         flash(str(exc), "error")
         return _render_book(page, f, 400)
@@ -213,7 +220,7 @@ def manage_appointment(token):
         return redirect(url_for("public.manage_appointment", token=token))
     # Anyone can book with any email, so a private page shows only what belongs to THIS booking:
     # no stored name or phone, and only documents uploaded through this link.
-    docs = query("SELECT category, original_name, created_at FROM documents WHERE appointment_id=? ORDER BY id DESC",
+    docs = query("SELECT category, original_name, created_at FROM documents WHERE appointment_id=? AND removed_at IS NULL ORDER BY id DESC",
                  (appt["id"],))
     values = appointment_values(appt, customer)
     if appt["appt_type"] == "phone":
