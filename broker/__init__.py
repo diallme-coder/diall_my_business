@@ -38,6 +38,7 @@ def create_app(overrides=None):
     def _before():
         security.load_current_user()
         security.check_csrf()
+        return security.enforce_route_policy()
 
     @app.after_request
     def _headers(resp):
@@ -86,6 +87,7 @@ def create_app(overrides=None):
     )
 
     @app.route("/media/<path:filename>")
+    @security.public
     def media(filename):
         if "/" in filename or filename.startswith("."):
             abort(404)
@@ -109,6 +111,10 @@ def create_app(overrides=None):
         (500, "Something went wrong", "An unexpected error occurred. Please try again."),
     ):
         app.register_error_handler(code, _error_handler(code, title, text))
+
+    missing = security.unguarded_endpoints(app)
+    if missing:  # a route without an access policy is a bug: refuse to start
+        raise RuntimeError("Routes without an access policy: " + ", ".join(missing))
 
     _register_cli(app)
     _bootstrap_admin(app)

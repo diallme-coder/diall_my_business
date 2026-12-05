@@ -99,6 +99,49 @@ def home_for(user):
     return url_for("staff.dashboard")
 
 
+# ---------------------------------------------------------------------------
+# Route access policies. Every view must declare one; the global guard below
+# refuses any route that doesn't (default deny) and re-checks role by URL area.
+# ---------------------------------------------------------------------------
+STAFF_ROLES = ("staff", "admin")
+# URL areas that only staff/admins may ever reach, whatever the view decorator says.
+PROTECTED_PREFIXES = {"/staff/": STAFF_ROLES, "/admin/": STAFF_ROLES}
+
+
+def _policy(view, value):
+    view.access_policy = value
+    return view
+
+
+def public(view):
+    """Mark a view as intentionally reachable without signing in."""
+    return _policy(view, "public")
+
+
+def enforce_route_policy():
+    """Global before_request guard (defense in depth on top of the view decorators)."""
+    endpoint = request.endpoint
+    if endpoint is None or endpoint == "static":
+        return None  # 404s and static assets
+    view = current_app.view_functions.get(endpoint)
+    if getattr(view, "access_policy", None) is None:
+        current_app.logger.error("Route %s has no access policy; refusing (default deny)", endpoint)
+        abort(403)
+    for prefix, roles in PROTECTED_PREFIXES.items():
+        if request.path.startswith(prefix):
+            if not g.get("user"):
+                return redirect(url_for("auth.login", next=request.full_path))
+            if g.user["role"] not in roles:
+                abort(403)
+    return None
+
+
+def unguarded_endpoints(app):
+    """Endpoints without a declared policy. Must be empty; checked at start-up and in tests."""
+    return sorted(ep for ep, view in app.view_functions.items()
+                  if ep != "static" and getattr(view, "access_policy", None) is None)
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -109,7 +152,7 @@ def login_required(view):
             flash("Please choose a new password before continuing.", "warning")
             return redirect(url_for("auth.change_password"))
         return view(*args, **kwargs)
-    return wrapped
+    return _policy(wrapped, "login")
 
 
 def role_required(*roles):
@@ -120,19 +163,20 @@ def role_required(*roles):
             if g.user["role"] not in roles:
                 abort(403)
             return view(*args, **kwargs)
-        return wrapped
+        return _policy(wrapped, "role:" + ",".join(roles))
     return decorator
 
 
-def perm_required(perm):
+def perm_required(*perms):
+    """Staff/admin only, and the user must hold every listed permission."""
     def decorator(view):
         @wraps(view)
         @login_required
         def wrapped(*args, **kwargs):
-            if g.user["role"] == "customer" or not has_perm(perm):
+            if g.user["role"] not in STAFF_ROLES or not all(has_perm(p) for p in perms):
                 abort(403)
             return view(*args, **kwargs)
-        return wrapped
+        return _policy(wrapped, "perm:" + ",".join(perms))
     return decorator
 
 

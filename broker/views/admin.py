@@ -218,6 +218,12 @@ def audit_log():
                            categories=AUDIT_CATEGORIES)
 
 
+def csv_safe(value):
+    """Stop spreadsheet apps from running user-typed text (e.g. a login email) as a formula."""
+    value = "" if value is None else str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 @bp.route("/audit/export.csv")
 @perm_required("audit")
 def audit_export():
@@ -229,8 +235,9 @@ def audit_export():
     w.writerow(["Username", "Role", "Date", "Time", "IP address", "Action", "Category", "Details", "User agent"])
     for r in rows:
         local = to_local(r["created_at"])
-        w.writerow([r["username"], r["role"], local.strftime("%Y-%m-%d"), local.strftime("%H:%M:%S %Z"),
-                    r["ip_address"], r["action"], r["category"], r["details"], r["user_agent"]])
+        w.writerow([csv_safe(v) for v in (r["username"], r["role"], local.strftime("%Y-%m-%d"),
+                    local.strftime("%H:%M:%S %Z"), r["ip_address"], r["action"], r["category"], r["details"],
+                    r["user_agent"])])
     audit("audit_exported", "auth", f"Exported {len(rows)} audit entries")
     return Response(buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=audit-log.csv"})

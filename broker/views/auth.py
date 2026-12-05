@@ -5,7 +5,7 @@ from ..core import audit, full_name
 from ..db import execute, query, utcnow_str
 from ..emails import base_values, send_template
 from ..security import (consume_token, create_token, get_user, hash_password, home_for, login_locked,
-                        login_required, login_user, logout_user, password_problems, peek_token, safe_next,
+                        login_required, login_user, public, logout_user, password_problems, peek_token, safe_next,
                         verify_password)
 
 bp = Blueprint("auth", __name__)
@@ -30,6 +30,7 @@ def send_reset(user, template="password_reset", hours=2):
 
 
 @bp.route("/register", methods=["GET", "POST"])
+@public
 def register():
     if g.user:
         return redirect(home_for(g.user))
@@ -79,6 +80,7 @@ def register():
 
 
 @bp.route("/login", methods=["GET", "POST"])
+@public
 def login():
     if g.user:
         return redirect(home_for(g.user))
@@ -108,6 +110,7 @@ def login():
 
 
 @bp.route("/logout", methods=["POST"])
+@public
 def logout():
     if g.user:
         audit("logout", "auth", "Signed out")
@@ -117,6 +120,7 @@ def logout():
 
 
 @bp.route("/forgot-password", methods=["GET", "POST"])
+@public
 def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
@@ -131,6 +135,7 @@ def forgot_password():
 
 
 @bp.route("/reset-password/<token>", methods=["GET", "POST"])
+@public
 def reset_password(token):
     row = peek_token(token, "reset")
     if not row:
@@ -153,6 +158,7 @@ def reset_password(token):
 
 
 @bp.route("/verify-email/<token>")
+@public
 def verify_email(token):
     user_id = consume_token(token, "verify")
     if not user_id:

@@ -126,6 +126,19 @@ def request_appointment(customer, start_value, appt_type, topic, comments, actor
     return appt_id
 
 
+def validate_broker(broker_id):
+    """An appointment can only be assigned to an active staff/admin user who handles appointments."""
+    try:
+        broker_id = int(broker_id)
+    except (TypeError, ValueError):
+        raise BookingError("Please choose a broker.")
+    row = query("SELECT role, permissions, is_active FROM users WHERE id=?", (broker_id,), one=True)
+    if not row or not row["is_active"] or row["role"] not in ("staff", "admin") or (
+            row["role"] == "staff" and "appointments" not in row["permissions"].split(",")):
+        raise BookingError("That person can't be assigned appointments.")
+    return broker_id
+
+
 def broker_conflict(broker_id, start_value, end_value, exclude_id):
     return query(
         "SELECT id FROM appointments WHERE broker_id=? AND status='confirmed' AND id<>? AND start_at < ? AND end_at > ?",
@@ -136,6 +149,7 @@ def approve(appt_id, broker_id, location="", meeting_link="", message=""):
     appt = _get(appt_id)
     if appt["status"] != "pending":
         raise BookingError("Only pending requests can be approved.")
+    broker_id = validate_broker(broker_id)
     if broker_conflict(broker_id, appt["start_at"], appt["end_at"], appt_id):
         raise BookingError("That broker already has a confirmed appointment at this time.")
     execute("UPDATE appointments SET status='confirmed', broker_id=?, location=?, meeting_link=?, staff_message=?, updated_at=? WHERE id=?",
@@ -176,7 +190,7 @@ def reschedule(appt_id, new_start, broker_id=None, message=""):
     if new_start <= datetime.now(timezone.utc):
         raise BookingError("The new time must be in the future.")
     start_value, end_value = to_db(new_start), to_db(new_start + duration)
-    broker_id = broker_id or appt["broker_id"]
+    broker_id = validate_broker(broker_id) if broker_id else appt["broker_id"]
     if appt["status"] == "confirmed" and broker_id and broker_conflict(broker_id, start_value, end_value, appt_id):
         raise BookingError("The broker already has a confirmed appointment at that time.")
     old_label = f"{fmt_date(appt['start_at'])} at {fmt_time(appt['start_at'])}"

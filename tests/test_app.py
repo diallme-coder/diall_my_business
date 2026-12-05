@@ -72,6 +72,12 @@ def last_email(app, to):
     return db(app, "SELECT * FROM email_log WHERE to_email=? ORDER BY id DESC LIMIT 1", (to,), one=True)
 
 
+def delivered_link(app, to, kind):
+    """One-time links are only in the delivered email (the email log hides them)."""
+    msg = [m for m in app.extensions.get("outbox", []) if m["to"] == to][-1]
+    return re.search(rf"/{kind}/[\w-]+", msg["text"]).group(0)
+
+
 def register_customer(client, app, email="maria@test.io", verify=True):
     client.get("/register")
     r = post(client, "/register", {"first_name": "Maria", "last_name": "Lopez", "email": email, "phone": "5550101",
@@ -80,7 +86,7 @@ def register_customer(client, app, email="maria@test.io", verify=True):
     if verify:
         mail = last_email(app, email)
         assert mail["template_key"] == "verify_email"
-        link = re.search(r"/verify-email/[\w-]+", mail["body_text"]).group(0)
+        link = delivered_link(app, email, "verify-email")
         client.get(link)
     return db(app, "SELECT * FROM users WHERE email=?", (email,), one=True)
 
@@ -127,7 +133,7 @@ def test_registration_verification_and_booking_gate(client, app):
     r = client.get("/portal/book")
     assert r.status_code == 302 and "/verify-email" in r.headers["Location"]
     mail = last_email(app, "maria@test.io")
-    client.get(re.search(r"/verify-email/[\w-]+", mail["body_text"]).group(0))
+    client.get(delivered_link(app, "maria@test.io", "verify-email"))
     assert client.get("/portal/book").status_code == 200
     assert db(app, "SELECT email_verified FROM users WHERE email='maria@test.io'", one=True)[0] == 1
 
@@ -312,7 +318,7 @@ def test_password_reset_and_lockout(client, app):
     logout(client)
     client.get("/forgot-password")
     post(client, "/forgot-password", {"email": "maria@test.io"})
-    link = re.search(r"/reset-password/[\w-]+", last_email(app, "maria@test.io")["body_text"]).group(0)
+    link = delivered_link(app, "maria@test.io", "reset-password")
     post(client, link, {"password": "Changed12345", "confirm_password": "Changed12345"})
     assert login(client, "maria@test.io", "Changed12345").status_code == 302
     logout(client)
@@ -526,7 +532,7 @@ def test_guest_can_create_account_later(client, app):
     assert client.get("/portal/").status_code == 302
     mail = last_email(app, "guest@test.io")
     assert mail["template_key"] == "account_claim"
-    link = re.search(r"/reset-password/[\w-]+", mail["body_text"]).group(0)
+    link = delivered_link(app, "guest@test.io", "reset-password")
     post(client, link, {"password": "Mine12345xx", "confirm_password": "Mine12345xx"})
     user = db(app, "SELECT * FROM users WHERE email='guest@test.io'", one=True)
     assert user["is_guest"] == 0 and user["email_verified"] == 1

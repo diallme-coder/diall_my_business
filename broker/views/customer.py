@@ -159,7 +159,7 @@ def appointment_ics(appt_id):
 # ---------------------------------------------------------------------------
 # Documents
 # ---------------------------------------------------------------------------
-def save_upload(customer_id, file, category, description, uploaded_by):
+def save_upload(customer_id, file, category, description, uploaded_by, appointment_id=None):
     """Validate and store one uploaded file. Returns (doc_id, error)."""
     if category not in DOC_CATEGORIES:
         return None, "Please choose a document type."
@@ -179,10 +179,10 @@ def save_upload(customer_id, file, category, description, uploaded_by):
         os.remove(path)
         return None, f"{file.filename} is empty."
     doc_id = execute(
-        "INSERT INTO documents(customer_id, category, original_name, stored_name, content_type, size_bytes, description, uploaded_by, created_at)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO documents(customer_id, category, original_name, stored_name, content_type, size_bytes, description,"
+        " uploaded_by, appointment_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
         (customer_id, category, original, stored, file.mimetype or "", size, description.strip()[:300],
-         uploaded_by, utcnow_str()),
+         uploaded_by, appointment_id, utcnow_str()),
     )
     audit("document_uploaded", "document",
           f"{DOC_CATEGORIES[category]}: {original} (customer #{customer_id})")

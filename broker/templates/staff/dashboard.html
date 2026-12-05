@@ -8,6 +8,9 @@
   {% if has_perm('appointments') %}<a class="btn btn-primary" href="{{ url_for('staff.appointments', status='pending', scope='all') }}">Review requests ({{ stats.pending }})</a>{% endif %}
 </div>
 
+{% if not stats %}
+<div class="panel"><p>Use the menu to manage the website{% if has_perm('audit') %} and review the audit log{% endif %}. Customer and appointment information is only shown to staff with those permissions.</p></div>
+{% else %}
 <div class="stats">
   <div class="stat"><span>Today's appointments</span><strong>{{ stats.today }}</strong></div>
   <div class="stat stat-warn"><span>Pending requests</span><strong>{{ stats.pending }}</strong></div>
@@ -79,4 +82,5 @@
     </section>
   </aside>
 </div>
+{% endif %}
 {% endblock %}

@@ -7,6 +7,7 @@ from .. import appointments as svc
 from ..core import DB_FMT, DOC_CATEGORIES, audit, full_name, get_page, get_setting, notify_staff
 from ..db import execute, query, scalar, utcnow_str
 from ..emails import appointment_values
+from ..security import public
 
 bp = Blueprint("public", __name__)
 
@@ -22,36 +23,43 @@ def _page(slug):
 
 
 @bp.route("/")
+@public
 def home():
     return render_template("public/home.html", page=_page("home"), services=_page("services"))
 
 
 @bp.route("/about")
+@public
 def about():
     return render_template("public/about.html", page=_page("about"))
 
 
 @bp.route("/services")
+@public
 def services():
     return render_template("public/services.html", page=_page("services"))
 
 
 @bp.route("/faq")
+@public
 def faq():
     return render_template("public/faq.html", page=_page("faq"))
 
 
 @bp.route("/contact")
+@public
 def contact():
     return render_template("public/contact.html", page=_page("contact"))
 
 
 @bp.route("/healthz")
+@public
 def healthz():
     return {"status": "ok"}
 
 
 @bp.route("/api/slots")
+@public
 def api_slots():
     """Open time slots for a date. Public so visitors can book without an account."""
     try:
@@ -77,6 +85,7 @@ def _render_book(page, form, status=200):
 
 
 @bp.route("/book", methods=["GET", "POST"])
+@public
 def book():
     if g.user and g.user["role"] == "customer":
         return redirect(url_for("customer.book"))
@@ -150,6 +159,7 @@ def _guest_booking(page):
 # Private appointment page (link sent by email) — works without signing in
 # ---------------------------------------------------------------------------
 @bp.route("/appointment/<token>", methods=["GET", "POST"])
+@public
 def manage_appointment(token):
     if len(token) < 20:
         abort(404)
@@ -181,7 +191,7 @@ def manage_appointment(token):
             saved = 0
             for file in request.files.getlist("files")[:10]:
                 doc_id, err = save_upload(customer["id"], file, request.form.get("category", ""),
-                                          request.form.get("description", ""), customer["id"])
+                                          request.form.get("description", ""), customer["id"], appointment_id=appt["id"])
                 if err:
                     flash(err, "error")
                 else:
@@ -192,8 +202,13 @@ def manage_appointment(token):
                              f"{full_name(customer)} · {DOC_CATEGORIES.get(request.form.get('category'), '')}",
                              f"/staff/customers/{customer['id']}")
         return redirect(url_for("public.manage_appointment", token=token))
-    docs = query("SELECT category, original_name, created_at FROM documents WHERE customer_id=? ORDER BY id DESC",
-                 (customer["id"],))
+    # Anyone can book with any email, so a private page shows only what belongs to THIS booking:
+    # no stored name or phone, and only documents uploaded through this link.
+    docs = query("SELECT category, original_name, created_at FROM documents WHERE appointment_id=? ORDER BY id DESC",
+                 (appt["id"],))
+    values = appointment_values(appt, customer)
+    if appt["appt_type"] == "phone":
+        values["location"] = "We will call you at the phone number on file"
     can_cancel = appt["status"] in ("pending", "confirmed") and appt["start_at"] > utcnow_str()
-    return render_template("public/manage.html", appt=appt, customer=customer,
-                           values=appointment_values(appt, customer), can_cancel=can_cancel, docs=docs)
+    return render_template("public/manage.html", appt=appt, email=customer["email"], values=values,
+                           can_cancel=can_cancel, docs=docs)

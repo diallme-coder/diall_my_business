@@ -7,7 +7,7 @@
   <div class="container grid-main">
     <div>
       <section class="panel">
-        <div class="panel-head"><div><h1 class="h2">Your appointment</h1><p class="muted">{{ customer.first_name }} {{ customer.last_name }} · {{ customer.email }}</p></div>{{ status_badge(appt.status) }}</div>
+        <div class="panel-head"><div><h1 class="h2">Your appointment</h1><p class="muted">Booked with {{ email }}</p></div>{{ status_badge(appt.status) }}</div>
         <dl class="details">
           <dt>Date</dt><dd>{{ appt.start_at|date }}</dd>
           <dt>Time</dt><dd>{{ appt.start_at|time }}</dd>
@@ -40,7 +40,7 @@
           <button class="btn btn-primary" type="submit">Upload securely</button>
         </form>
         {% if docs %}
-          <h3 class="mt">Received</h3>
+          <h3 class="mt">Received for this appointment</h3>
           <ul class="plain-list small">{% for d in docs %}<li>📄 {{ d.original_name }} <span class="muted">· {{ DOC_CATEGORIES.get(d.category) }} · {{ d.created_at|short_date }}</span></li>{% endfor %}</ul>
         {% endif %}
       </section>
@@ -60,7 +60,7 @@
       {% endif %}
       <section class="panel help-panel">
         <h3>Want everything in one place?</h3>
-        <p class="small">Create a free account with <strong>{{ customer.email }}</strong> to see all your appointments and documents.</p>
+        <p class="small">Create a free account with <strong>{{ email }}</strong> to see all your appointments and documents.</p>
         <a class="btn btn-primary btn-block" href="{{ url_for('auth.register') }}">Create my account</a>
       </section>
       <section class="panel">

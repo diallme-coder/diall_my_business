@@ -38,6 +38,10 @@ APPT_SELECT = ("SELECT a.*, c.first_name AS c_first, c.last_name AS c_last, c.em
 def dashboard():
     day_start, day_end = _local_day_bounds()
     week_start, week_end = _local_day_bounds(1, 7)
+    if not has_perm("appointments") and not has_perm("customers"):
+        # e.g. a website editor: no customer data on the dashboard
+        return render_template("staff/dashboard.html", today=[], upcoming=[], pending=[], activity=[], mine=[],
+                               stats=None)
     today = query(APPT_SELECT + " WHERE a.status IN ('confirmed','completed') AND a.start_at >= ? AND a.start_at < ?"
                   " ORDER BY a.start_at", (day_start, day_end))
     upcoming = query(APPT_SELECT + " WHERE a.status='confirmed' AND a.start_at >= ? AND a.start_at < ?"
@@ -55,6 +59,10 @@ def dashboard():
     }
     mine = query(APPT_SELECT + " WHERE a.broker_id=? AND a.status='confirmed' AND a.start_at >= ? ORDER BY a.start_at LIMIT 5",
                  (g.user["id"], utcnow_str()))
+    if not has_perm("appointments"):
+        today, upcoming, pending, mine = [], [], [], []
+    if not has_perm("customers"):
+        activity = []
     return render_template("staff/dashboard.html", today=today, upcoming=upcoming, pending=pending,
                            activity=activity, stats=stats, mine=mine)
 
@@ -130,7 +138,7 @@ def appointment_action(appt_id):
     msg = request.form.get("message", "")
     try:
         if action == "approve":
-            broker_id = int(request.form.get("broker_id") or g.user["id"])
+            broker_id = request.form.get("broker_id") or g.user["id"]
             _calendar_flash(svc.approve(appt_id, broker_id, request.form.get("location", ""),
                                         request.form.get("meeting_link", ""), msg))
             flash("Appointment confirmed. The customer was emailed a confirmation with a calendar invite.", "success")
@@ -143,7 +151,7 @@ def appointment_action(appt_id):
             except ValueError:
                 raise svc.BookingError("Please enter the new date and time.")
             new_start = local.replace(tzinfo=agency_tz())
-            broker_id = int(request.form["broker_id"]) if request.form.get("broker_id") else None
+            broker_id = request.form.get("broker_id") or None
             _calendar_flash(svc.reschedule(appt_id, new_start, broker_id, msg))
             flash("Appointment rescheduled and the customer was notified.", "success")
         elif action == "cancel":
@@ -238,12 +246,14 @@ def customer(cid):
 
 
 @bp.route("/customers/<int:cid>/email", methods=["GET", "POST"])
-@perm_required("email")
+@perm_required("customers", "email")
 def email_customer(cid):
     c = _customer_or_404(cid)
     templates = query("SELECT * FROM email_templates WHERE staff_can_send=1 ORDER BY name")
     key = request.values.get("template", "")
     tpl = get_template(key) if key else None
+    if tpl is not None and not tpl["staff_can_send"]:   # e.g. password reset / verification templates
+        key, tpl = "", None
     values = base_values(c)
     values["staff_name"] = full_name(g.user)
     next_appt = query("SELECT * FROM appointments WHERE customer_id=? AND status='confirmed' AND start_at>=? ORDER BY start_at",

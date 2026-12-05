@@ -1,4 +1,5 @@
 """Outgoing email: editable templates, branded HTML layout, SMTP delivery and the email log."""
+import re
 import smtplib
 import ssl
 import threading
@@ -155,16 +156,28 @@ def _deliver(config, log_id, to_email, subject, html, text, attachments):
         conn.close()
 
 
+# One-time links (verification, password reset, account setup) work like passwords.
+# They are delivered to the recipient but never stored in the email log, which staff can read.
+SECRET_LINK_RE = re.compile(r"/(verify-email|reset-password)/[A-Za-z0-9_\-]{16,}")
+
+
+def redact_secret_links(value):
+    return SECRET_LINK_RE.sub(lambda m: f"/{m.group(1)}/[hidden-one-time-link]", value)
+
+
 def send_email(to_email, subject, body_markdown, template_key="", user_id=None, attachments=None,
                log_action=True):
-    """Queue an email, record it in the email log and audit log, deliver it."""
+    """Queue an email, record it (with one-time links hidden) in the email log and audit log, deliver it."""
     html = wrap_html(subject, body_markdown)
     text = strip_text(body_markdown)
+    if current_app.config.get("TESTING"):  # tests read real links from an in-memory outbox
+        current_app.extensions.setdefault("outbox", []).append(
+            {"to": to_email, "subject": subject, "text": text, "template": template_key})
     sender = g.get("user") if has_request_context() else None
     log_id = execute(
         "INSERT INTO email_log(to_email, subject, body_html, body_text, template_key, status, user_id, sent_by, created_at)"
         " VALUES (?,?,?,?,?,?,?,?,?)",
-        (to_email, subject, html, text, template_key, "queued", user_id,
+        (to_email, subject, redact_secret_links(html), redact_secret_links(text), template_key, "queued", user_id,
          sender["id"] if sender else None, utcnow_str()),
     )
     if log_action:
