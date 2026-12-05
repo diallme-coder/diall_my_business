@@ -43,7 +43,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-There are 51 end-to-end, security and compliance tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
+There are 52 end-to-end, security and compliance tests (see SECURITY_AUDIT.md and COMPLIANCE_REVIEW.md). They cover registration and verification, booking, approve / reject / reschedule / cancel / complete, 24-hour reminders, document access control, permissions, user management, password reset, login lockout, the audit log and CSV export, the CMS and themes, and calendar sync (mocked).
 
 ---
 
@@ -69,7 +69,7 @@ On by default; turn it off in **Booking & settings**. A guest gives their name, 
 Staff can also send **appointment reminders**, **missing document requests** (they tick which documents are missing) and **follow-ups** from a customer's file. Admins can edit the wording of every template.
 
 ### Documents
-The upload categories are Government ID, health insurance, immigration, income verification and additional documents. Files are stored privately outside the web folder with random names. Only the customer and staff with the *documents* permission can open them, and every staff view is audit-logged.
+The upload categories are Government ID, health insurance, immigration, income verification and additional documents. Accepted formats are **PDF, PNG and JPG**. The server checks each file's contents, so a renamed file of another type is refused. Files are stored privately outside the web folder with random names. Only the customer and staff with the *documents* permission can open them, and every staff view is audit-logged.
 
 ### Audit log
 Every sign-in (including failed ones), appointment change, user or permission change, document upload or view, email and website edit is recorded. Each entry has the **username, date, time, IP address and action performed**. You can filter by category, user, action, IP and date range, and export to CSV.

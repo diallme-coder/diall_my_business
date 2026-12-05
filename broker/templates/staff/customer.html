@@ -61,7 +61,7 @@
           {{ csrf() }}<input type="hidden" name="action" value="upload">
           <div class="grid-2">
             <label>Type<select name="category" required>{% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-            <label>File<input type="file" name="file" required></label>
+            <label>File <span class="muted">(PDF, PNG or JPG)</span><input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
           </div>
           <label>Note<input name="description" maxlength="300"></label>
           <button class="btn btn-light" type="submit">Upload</button>

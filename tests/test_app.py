@@ -586,3 +586,19 @@ def test_existing_database_is_upgraded(tmp_path):
     conn = sqlite3.connect(tmp_path / "broker.db")
     assert "is_guest" in {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     assert "manage_token" in {r[1] for r in conn.execute("PRAGMA table_info(appointments)")}
+
+
+
+def test_only_pdf_png_jpg_accepted(client, app):
+    c = register_customer(client, app)
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+    jpg = b"\xff\xd8\xff\xe0" + b"0" * 20
+    ok = [(io.BytesIO(b"%PDF-1.7 x"), "a.pdf"), (io.BytesIO(png), "b.png"), (io.BytesIO(jpg), "c.jpg"),
+          (io.BytesIO(jpg), "d.JPEG")]
+    bad = [(io.BytesIO(b"\x00\x00\x00 ftypheic"), "e.heic"), (io.BytesIO(b"PK\x03\x04"), "f.docx"),
+           (io.BytesIO(b"MZ\x90\x00"), "virus.pdf"), (io.BytesIO(png), "g.jpg"), (io.BytesIO(b"hello"), "h.txt")]
+    r = post(client, "/portal/documents", {"category": "income", "files": ok + bad}, content_type="multipart/form-data",
+             follow_redirects=True)
+    names = {row["original_name"] for row in db(app, "SELECT original_name FROM documents WHERE customer_id=?", (c["id"],))}
+    assert names == {"a.pdf", "b.png", "c.jpg", "d.JPEG"}
+    assert b"virus.pdf doesn" in r.data and b"e.heic: file type not allowed" in r.data

@@ -16,8 +16,17 @@ from ..security import has_perm, login_required, role_required
 
 bp = Blueprint("customer", __name__, url_prefix="/portal")
 
-ALLOWED_EXT = {"pdf", "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "tif", "tiff", "doc", "docx", "txt"}
-INLINE_EXT = {"pdf", "jpg", "jpeg", "png", "gif", "webp"}
+# Customer documents: PDF, PNG and JPG only. The file's first bytes must match its type,
+# so a renamed file (e.g. a program saved as ".pdf") is refused.
+ALLOWED_EXT = {"pdf", "png", "jpg", "jpeg"}
+FILE_SIGNATURES = {
+    "pdf": (b"%PDF",),
+    "png": (b"\x89PNG\r\n\x1a\n",),
+    "jpg": (b"\xff\xd8\xff",),
+    "jpeg": (b"\xff\xd8\xff",),
+}
+ACCEPTED_LABEL = "PDF, PNG or JPG"
+INLINE_EXT = {"pdf", "jpg", "jpeg", "png", "gif", "webp"}   # older uploads of other image types still display
 customer_required = role_required("customer")
 
 
@@ -169,7 +178,11 @@ def save_upload(customer_id, file, category, description, uploaded_by, appointme
     original = secure_filename(file.filename) or "document"
     ext = original.rsplit(".", 1)[-1].lower() if "." in original else ""
     if ext not in ALLOWED_EXT:
-        return None, f"{file.filename}: file type not allowed. Use PDF, JPG, PNG, HEIC, DOC or DOCX."
+        return None, f"{file.filename}: file type not allowed. Please upload a {ACCEPTED_LABEL} file."
+    head = file.stream.read(16)
+    file.stream.seek(0)
+    if not head.startswith(FILE_SIGNATURES[ext]):
+        return None, f"{file.filename} doesn't look like a real {ext.upper()} file. Please upload a {ACCEPTED_LABEL} file."
     folder = os.path.join(current_app.config["UPLOAD_DIR"], str(customer_id))
     os.makedirs(folder, exist_ok=True)
     stored = f"{customer_id}/{uuid.uuid4().hex}.{ext}"
