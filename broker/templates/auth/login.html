@@ -1,12 +1,13 @@
 {% extends "auth/layout.html" %}
+{% from "partials/macros.html" import fattr, ferr %}
 {% block title %}Sign in · {{ site.agency_name }}{% endblock %}
 {% block content %}
 <h1>Welcome back</h1>
 <p class="muted">Sign in to your {{ site.agency_name }} account.</p>
 <form method="post" class="form" novalidate>
   {{ csrf() }}
-  <label>Email<input type="email" name="email" value="{{ email }}" autocomplete="email" required autofocus></label>
-  <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <label for="f-email">Email<input id="f-email" type="email" name="email" value="{{ email }}" autocomplete="email" required autofocus></label>
+  <label for="f-password">Password<input id="f-password" type="password" name="password" autocomplete="current-password" required{{ fattr('password') }}></label>{{ ferr('password') }}
   <div class="form-row-between"><span></span><a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a></div>
   <button class="btn btn-primary btn-block" type="submit">Sign in</button>
 </form>

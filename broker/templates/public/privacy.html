@@ -6,7 +6,30 @@
 <section class="section">
   <div class="container narrow prose">
     {{ c.body|md }}
-    <h3>Contact</h3>
+    <h2 id="inventory">Cookies, storage and outside services</h2>
+    <p>This is the complete list. We don't use analytics, advertising, tracking pixels, session recording,
+      keystroke capture or third-party chat. Our website and booking forms never put your answers, health or
+      immigration information in web addresses, and page addresses are not passed on to other websites. You can review or change your choices on the
+      <a href="{{ url_for('public.privacy_choices') }}">Your Privacy Choices</a> page, and we automatically honor the
+      Global Privacy Control signal as an opt-out of the sale or sharing of personal information and of targeted
+      advertising.</p>
+    <div class="table-wrap">
+      <table class="table inventory">
+        <caption class="sr-only">Every cookie, storage item and outside service this website uses</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">Purpose</th><th scope="col">How long</th><th scope="col">Sale, sharing and GPC</th></tr></thead>
+        <tbody>
+          {% for item in PRIVACY_INVENTORY %}
+          <tr><th scope="row">{{ item.name }}</th><td data-label="Type">{{ item.kind }}</td><td data-label="Category">{{ PRIVACY_CATEGORIES[item.category].label }}</td>
+            <td data-label="Purpose">{{ item.purpose }}</td><td data-label="How long">{{ item.lasts }}</td><td data-label="Sale, sharing and GPC">{{ item.gpc }}</td></tr>
+          {% endfor %}
+          {% for sc in PRIVACY_SCRIPTS %}
+          <tr><th scope="row">{{ sc.name }} ({{ sc.vendor }})</th><td data-label="Type">Third-party script</td><td data-label="Category">{{ PRIVACY_CATEGORIES[sc.category].label }}</td>
+            <td data-label="Purpose">{{ sc.purpose }}</td><td data-label="How long">{{ sc.lasts }}</td><td data-label="Sale, sharing and GPC">Loads only after you allow it. Never loads with Global Privacy Control on.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <h2>Contact</h2>
     <p>{{ site.agency_name }} · <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a> · <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a><br>
       {{ site.contact_address|replace('\n', '<br>'|safe) }}</p>
     <p class="small muted">{{ site.license_text }}</p>

@@ -1,0 +1,29 @@
+{# Consent banner. Shown only when an optional third-party script exists, no choice was made yet, and there is no
+   Global Privacy Control or account opt-out (privacy.show_banner). "Reject all" has the same look, size and
+   number of clicks as "Accept all". Works without JavaScript. Not a modal: the page stays usable. #}
+{% if show_privacy_banner() and not privacy_state().sensitive %}
+<section class="privacy-banner" data-privacy-banner aria-labelledby="privacy-banner-title">
+  <div class="privacy-banner-inner">
+    <div>
+      <h2 id="privacy-banner-title" class="privacy-banner-title">Your privacy choices</h2>
+      <p>We use only the cookies the site needs unless you agree to more, such as analytics or advertising.
+        <a href="{{ url_for('public.privacy_choices') }}">Choose by category</a> or read the <a href="{{ url_for('public.privacy') }}">privacy notice</a>.</p>
+    </div>
+    <form method="post" action="{{ url_for('public.privacy_choices') }}" class="privacy-banner-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-choice" type="submit" name="action" value="reject_all">Reject all</button>
+      <button class="btn btn-choice" type="submit" name="action" value="accept_all">Accept all</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{# Data for static/js/privacy.js: which optional categories this visitor allowed, the only scripts that may load,
+   and what to delete for categories that are off. #}
+{% set ps = privacy_state() %}{% set clear = privacy_storage_to_clear() %}
+<div id="privacy-config" hidden
+     data-allowed="{{ ps.allowed|dictsort|selectattr('1')|map(attribute='0')|join(',') }}"
+     data-scripts='{{ privacy_scripts()|tojson }}'
+     data-clear-cookies='{{ clear[0]|tojson }}' data-clear-storage='{{ clear[1]|tojson }}'
+     data-server-gpc="{{ '1' if ps.gpc else '0' }}" data-account-opt-out="{{ '1' if ps.account_opt_out else '0' }}"
+     data-signed-in="{{ '1' if current_user else '0' }}" data-sensitive="{{ '1' if ps.sensitive else '0' }}"
+     data-choices-url="{{ url_for('public.privacy_choices') }}"></div>

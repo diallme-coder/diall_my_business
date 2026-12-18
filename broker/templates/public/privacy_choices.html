@@ -1,0 +1,67 @@
+{% extends "public/layout.html" %}
+{% block title %}Your Privacy Choices · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>Your Privacy Choices</h1>
+  <p class="lead">Choose what this website may use. Opting out takes one click. You don't need an account, and we won't ask for your email.</p></div></section>
+<section class="section">
+  <div class="container narrow">
+    {% if saved %}<div class="flash flash-success" role="status"><span>Your choices are saved. Anything you turned off has stopped running on this browser.</span></div>{% endif %}
+
+    <div class="choice-status" aria-labelledby="choice-status-title">
+      <h2 id="choice-status-title" class="h2">Right now</h2>
+      {% if not PRIVACY_SCRIPTS %}
+        <p>This website uses <strong>only strictly necessary</strong> cookies and storage. We don't use analytics,
+          advertising, tracking pixels, session recording or third-party chat, and we don't sell or share your
+          personal information.</p>
+      {% endif %}
+      <p class="gpc-status" data-gpc-status{% if not st.gpc %} hidden{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+        <span><strong>Global Privacy Control signal detected and honored.</strong> We treat it as your request to opt out of the
+          sale or sharing of your personal information and of targeted advertising, on this browser{% if current_user %} and on your account{% endif %}.</span></p>
+      {% if st.account_opt_out and not st.gpc %}
+        <p><strong>Your account is opted out</strong> of the sale or sharing of your information and of targeted advertising, on every browser you sign in from.</p>
+      {% endif %}
+    </div>
+
+    <form method="post" action="{{ url_for('public.privacy_choices') }}" data-no-validate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <fieldset class="choice-fieldset">
+        <legend class="h2 choice-legend">Categories</legend>
+        <ul class="choice-list">
+          {% for key, cat in PRIVACY_CATEGORIES.items() %}
+            <li class="choice">
+              {% set locked = not cat.optional or (cat.sale_share and (st.gpc or false)) %}
+              <label for="pc-{{ key }}">
+                <input id="pc-{{ key }}" type="checkbox" name="{{ key }}" value="1"
+                  {% if not cat.optional or st.allowed.get(key) %}checked{% endif %}
+                  {% if locked %}disabled{% endif %} aria-describedby="pc-{{ key }}-text{% if locked %} pc-{{ key }}-note{% endif %}">
+                <span>{{ cat.label }}
+                  <span class="choice-text" id="pc-{{ key }}-text">{{ cat.text }}</span>
+                  {% if not cat.optional %}<span class="choice-note" id="pc-{{ key }}-note">Always on.</span>
+                  {% elif locked %}<span class="choice-note" id="pc-{{ key }}-note">Off: your browser's Global Privacy Control signal turned this off.</span>
+                  {% elif not PRIVACY_SCRIPTS|selectattr('category', 'equalto', key)|list %}<span class="choice-note">We don't use anything in this category today.</span>{% endif %}
+                </span>
+              </label>
+            </li>
+          {% endfor %}
+        </ul>
+      </fieldset>
+      <div class="choice-actions">
+        <button class="btn btn-choice" type="submit" name="action" value="reject_all">Reject all</button>
+        <button class="btn btn-choice" type="submit" name="action" value="accept_all">Accept all</button>
+        <button class="btn btn-light" type="submit" name="action" value="save">Save my choices</button>
+      </div>
+    </form>
+
+    <div class="prose mt">
+      <h2>What we store and send</h2>
+      <p>Every cookie, storage item and outside service this website uses is listed in our
+        <a href="{{ url_for('public.privacy') }}#inventory">privacy notice</a>.</p>
+      <h2>Other ways to opt out</h2>
+      <p>Turn on Global Privacy Control in your browser or a browser extension and we will honor it automatically.
+        You can also call us at <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a> or email
+        <a href="mailto:{{ site.contact_email }}?subject=Privacy%20request">{{ site.contact_email }}</a>.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

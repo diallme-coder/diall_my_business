@@ -8,13 +8,13 @@
     {{ csrf() }}<input type="hidden" name="action" value="save">
     <h2>{{ 'Account details' if user else 'New account' }}</h2>
     <div class="grid-2">
-      <label>First name<input name="first_name" value="{{ form.first_name }}" required></label>
-      <label>Last name<input name="last_name" value="{{ form.last_name }}" required></label>
-      <label>Email<input type="email" name="email" value="{{ form.email }}" required></label>
-      <label>Phone<input name="phone" value="{{ form.phone }}"></label>
-      <label>Role
-        <select name="role" data-role>{% for r in roles %}<option value="{{ r }}" {% if form.role == r %}selected{% endif %}>{{ {'customer':'Customer','staff':'Broker / Staff','admin':'Administrator'}[r] }}</option>{% endfor %}</select></label>
-      <label>Job title<input name="title" value="{{ form.title }}" placeholder="e.g. Licensed Broker"></label>
+      <label for="f-first_name">First name<input id="f-first_name" name="first_name" value="{{ form.first_name }}" required></label>
+      <label for="f-last_name">Last name<input id="f-last_name" name="last_name" value="{{ form.last_name }}" required></label>
+      <label for="f-email">Email<input id="f-email" type="email" name="email" value="{{ form.email }}" required></label>
+      <label for="f-phone">Phone<input id="f-phone" name="phone" value="{{ form.phone }}"></label>
+      <label for="f-role">Role
+        <select id="f-role" name="role" data-role>{% for r in roles %}<option value="{{ r }}" {% if form.role == r %}selected{% endif %}>{{ {'customer':'Customer','staff':'Broker / Staff','admin':'Administrator'}[r] }}</option>{% endfor %}</select></label>
+      <label for="f-title">Job title<input id="f-title" name="title" value="{{ form.title }}" placeholder="e.g. Licensed Broker"></label>
     </div>
     <fieldset class="fieldset" data-perms>
       <legend>Staff permissions</legend>
@@ -24,13 +24,13 @@
       <small class="hint">Administrators always have every permission.</small>
     </fieldset>
     {% if user %}
-      <label class="check"><input type="checkbox" name="email_verified" value="1" {% if user.email_verified %}checked{% endif %}> Email address verified</label>
+      <label for="f-email_verified" class="check"><input id="f-email_verified" type="checkbox" name="email_verified" value="1" {% if user.email_verified %}checked{% endif %}> Email address verified</label>
     {% else %}
       <fieldset class="fieldset"><legend>Password</legend>
         <label class="check"><input type="radio" name="setup" value="email" {% if (form.setup or 'email') == 'email' %}checked{% endif %}> Email a secure link so they set their own password (recommended)</label>
         <label class="check"><input type="radio" name="setup" value="password" {% if form.setup == 'password' %}checked{% endif %}> Set a password now</label>
-        <label>Password<input type="password" name="password" autocomplete="new-password"></label>
-        <label class="check"><input type="checkbox" name="force_change" value="1" checked> Require a new password at first sign-in</label>
+        <label for="f-password">Password<input id="f-password" type="password" name="password" autocomplete="new-password"></label>
+        <label for="f-force_change" class="check"><input id="f-force_change" type="checkbox" name="force_change" value="1" checked> Require a new password at first sign-in</label>
       </fieldset>
     {% endif %}
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ 'Save changes' if user else 'Create account' }}</button></div>

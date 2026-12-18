@@ -10,9 +10,9 @@
     <p class="muted">Your agency enrolls customers in plans from this one company. Its name appears on the website, the booking
       form, emails and the disclosures below.</p>
     <div class="grid-2">
-      <label>Company name<input name="carrier_name" value="{{ site.carrier_name }}" required maxlength="80"></label>
-      <label>Website<input name="carrier_website" type="url" value="{{ site.carrier_website }}" placeholder="https://" maxlength="200"></label>
-      <label>Member services phone<input name="carrier_phone" value="{{ site.carrier_phone }}" maxlength="30">
+      <label for="f-carrier_name">Company name<input id="f-carrier_name" name="carrier_name" value="{{ site.carrier_name }}" required maxlength="80"></label>
+      <label for="f-carrier_website">Website<input id="f-carrier_website" name="carrier_website" type="url" value="{{ site.carrier_website }}" placeholder="https://" maxlength="200"></label>
+      <label for="f-carrier_phone">Member services phone<input id="f-carrier_phone" name="carrier_phone" value="{{ site.carrier_phone }}" maxlength="30">
         <small class="hint">Shown to enrolled customers for claims, ID cards and doctors. Check it on the company's website.</small></label>
     </div>
   </section>

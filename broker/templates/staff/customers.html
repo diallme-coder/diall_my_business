@@ -13,17 +13,18 @@
   </nav>
   <form class="filters" method="get">
     {% if status %}<input type="hidden" name="enrollment" value="{{ status }}">{% endif %}
-    <select name="plan" aria-label="Filter by plan" data-autosubmit>
+<label class="filter-field" for="flt-plan"><span>Plan</span>
+    <select id="flt-plan" name="plan" data-autosubmit>
       <option value="">All {{ site.carrier_name }} plans</option>
       {% for k, p in PLAN_CATALOG.items() if k in (site.offered_plans or []) or k == plan %}<option value="{{ k }}" {% if plan == k %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
-    </select>
-    <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or phone" autofocus>
+    </select></label>
+<label class="filter-field" for="flt-q"><span>Search</span><input id="flt-q" type="search" name="q" value="{{ q }}" placeholder="Name, email or phone"></label>
     <button class="btn btn-light" type="submit">Search</button>
     <span class="muted small">{{ rows|length }} customer{{ '' if rows|length == 1 else 's' }}</span>
   </form>
   {% if rows %}
     <div class="table-wrap"><table class="table" data-table>
-      <thead><tr><th>Name</th><th>Contact</th><th>Language</th><th>Documents</th><th>Last appointment</th><th>Plan</th><th>Enrolled since</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Language</th><th scope="col">Documents</th><th scope="col">Last appointment</th><th scope="col">Plan</th><th scope="col">Enrolled since</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
       <tbody>
         {% for c in rows %}
           <tr>

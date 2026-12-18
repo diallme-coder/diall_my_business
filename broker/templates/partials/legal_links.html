@@ -1,0 +1,10 @@
+{# Footer links every page carries: accessibility statement, privacy notice, opt-out. #}
+{% set ps = privacy_state() %}
+<nav class="legal-links" aria-label="Accessibility and privacy">
+  <a href="{{ url_for('public.accessibility') }}">Accessibility</a>
+  <a href="{{ url_for('public.privacy') }}">Privacy notice</a>
+  <a href="{{ url_for('public.privacy_choices') }}">Your Privacy Choices</a>
+</nav>
+<p class="gpc-status" data-gpc-status role="status"{% if not ps.gpc %} hidden{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+  Global Privacy Control signal detected and honored: we treat it as your opt-out of the sale or sharing of your information and of targeted advertising.</p>

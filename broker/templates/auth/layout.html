@@ -8,7 +8,7 @@
       {% if site.logo %}<img src="{{ site.logo }}" alt="{{ site.agency_name }}" class="brand-logo brand-logo-light">{% else %}<span class="brand-name">{{ site.agency_name }}</span>{% endif %}
     </a>
     <div>
-      <h2>Your health coverage, organized.</h2>
+      <p class="auth-side-title">Your health coverage, organized.</p>
       <ul class="check-list">
         <li>Book consultations in person, by phone or video</li>
         <li>Upload documents securely</li>
@@ -17,11 +17,12 @@
     </div>
     <p class="small muted-light">{{ site.license_text }}</p>
   </aside>
-  <main class="auth-main">
+  <main class="auth-main" id="main" tabindex="-1">
     <div class="auth-card">
       {{ flashes() }}
       {% block content %}{% endblock %}
     </div>
+    <footer class="auth-footer">{% include "partials/legal_links.html" %}</footer>
   </main>
 </div>
 {% endblock %}

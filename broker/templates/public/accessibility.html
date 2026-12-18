@@ -1,0 +1,47 @@
+{% extends "public/layout.html" %}
+{% block title %}Accessibility statement · {{ site.agency_name }}{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><h1>Accessibility statement</h1>
+  <p class="lead">We want everyone to be able to use this website, book a consultation and get help with health coverage.</p></div></section>
+<section class="section">
+  <div class="container narrow prose">
+    <h2>Our goal</h2>
+    <p>{{ site.agency_name }} works to make this website meet the Web Content Accessibility Guidelines (WCAG) 2.2,
+      Level AA. We test it with a keyboard only, at 200% and 400% zoom, at a 320-pixel-wide screen, with high contrast
+      settings and with reduced motion, and we check colour contrast for every colour scheme.</p>
+
+    <h2>What we do</h2>
+    <ul>
+      <li>Every page can be used with a keyboard. A "Skip to main content" link is the first thing you reach.</li>
+      <li>Text and controls meet colour-contrast requirements, and we never use colour alone to show an error or a status.</li>
+      <li>Every form field has a visible label. Errors are explained in plain language next to the field.</li>
+      <li>You can paste into every field and use a password manager. Signing in never asks you to solve a puzzle.</li>
+      <li>Animations stop if your device is set to reduce motion.</li>
+      <li>We fix problems in our own code. We do not use automated accessibility "overlay" widgets.</li>
+    </ul>
+
+    <h2>Known limitations</h2>
+    <ul>
+      <li>Documents that customers upload (for example scanned PDFs) are shown as they were provided and may not be
+        accessible. Tell us and we will help you with their content another way.</li>
+      <li>Some links take you to other organizations' websites, such as insurance companies or government programs.
+        We don't control how accessible those sites are.</li>
+      <li>The appointment time picker needs JavaScript. If it doesn't work for you, call us and we will book your
+        appointment by phone.</li>
+    </ul>
+
+    <h2>Get help or tell us about a problem</h2>
+    <p>If something on this website is hard to use, or you need information in another format (large print, by
+      phone, or read aloud), contact us. A licensed agent can also complete any form with you by phone.</p>
+    <ul>
+      <li>Phone: <a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a>{% if site.office_hours_text %} ({{ site.office_hours_text|replace('\n', ', ') }}){% endif %}</li>
+      <li>Email: <a href="mailto:{{ site.contact_email }}?subject=Accessibility">{{ site.contact_email }}</a></li>
+      {% if site.contact_address %}<li>Mail or visit: {{ site.contact_address|replace('\n', ', ') }}</li>{% endif %}
+    </ul>
+    <p>Please tell us the page address and what happened. We aim to reply within 5 business days.</p>
+
+    <h2>Review date</h2>
+    <p>This statement was last reviewed on December 18, 2026.</p>
+  </div>
+</section>
+{% endblock %}

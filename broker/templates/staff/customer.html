@@ -1,4 +1,5 @@
 {% extends "portal_layout.html" %}
+{% set page_has_h1 = true %}
 {% from "partials/macros.html" import status_badge, appt_type %}
 {% block title %}{{ c.first_name }} {{ c.last_name }} · {{ site.agency_name }}{% endblock %}
 {% block page_title %}Customer profile{% endblock %}
@@ -25,12 +26,12 @@
       <form method="post" class="form enrollment-form">
         {{ csrf() }}<input type="hidden" name="action" value="enrollment">
         <div class="grid-2">
-          <label>Status
-            <select name="enrollment_status" data-enrollment-status>
+          <label for="f-enrollment_status">Status
+            <select id="f-enrollment_status" name="enrollment_status" data-enrollment-status>
               {% for key in ['not_enrolled', 'processing', 'enrolled'] %}<option value="{{ key }}" {% if c.enrollment_status == key %}selected{% endif %}>{{ ENROLLMENT_STATUSES[key] }}</option>{% endfor %}
             </select></label>
-          <label>{{ site.carrier_name }} plan
-            <select name="enrolled_plan">
+          <label for="f-enrolled_plan">{{ site.carrier_name }} plan
+            <select id="f-enrolled_plan" name="enrolled_plan">
               <option value="">— Not recorded —</option>
               {% set plans = offered_plans() %}
               {% if c.enrolled_plan and c.enrolled_plan not in plans|map(attribute='key')|list %}
@@ -41,8 +42,8 @@
                   <option value="{{ p.key }}" {% if c.enrolled_plan == p.key %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</optgroup>{% endif %}
               {% endfor %}
             </select><small class="hint">The plan they enrolled in or are applying for.</small></label>
-          <label>Enrolled since
-            <input type="date" name="enrolled_at" value="{{ c.enrolled_at or '' }}" data-enrolled-at {% if c.enrollment_status != 'enrolled' %}disabled{% endif %}>
+          <label for="f-enrolled_at">Enrolled since
+            <input id="f-enrolled_at" type="date" name="enrolled_at" value="{{ c.enrolled_at or '' }}" data-enrolled-at {% if c.enrollment_status != 'enrolled' %}disabled{% endif %}>
             <small class="hint">Leave empty to use today's date.</small></label>
           <div class="form-actions" style="align-self:end; margin-bottom:1.6rem"><button class="btn btn-primary" type="submit">Save enrollment</button></div>
         </div>
@@ -74,7 +75,7 @@
       <div class="panel-head"><h2>Appointments</h2></div>
       {% if appts %}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>Date</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Broker</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
           <tbody>{% for a in appts %}<tr><td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td><td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>
             <td class="right">{% if has_perm('appointments') and can_open(a) %}<a href="{{ url_for('staff.appointment', appt_id=a.id) }}">Open</a>{% endif %}</td></tr>{% endfor %}</tbody>
         </table></div>
@@ -87,7 +88,7 @@
       <div class="chips">{% for k, v in DOC_CATEGORIES.items() if k != 'other' %}<span class="chip {{ 'chip-ok' if k in have else 'chip-missing' }}">{{ '✓' if k in have else '✗' }} {{ v }}</span>{% endfor %}</div>
       {% if docs %}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
+          <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Uploaded</th><th scope="col"></th></tr></thead>
           <tbody>{% for d in docs %}<tr>
             <td>📄 {{ d.original_name }}{% if d.removed_at %} <span class="badge badge-cancelled">Removed by customer</span>{% endif %}<div class="small muted">{{ d.size_bytes|filesize }}{% if d.description %} · {{ d.description }}{% endif %}</div></td>
             <td>{{ DOC_CATEGORIES.get(d.category) }}</td><td>{{ d.created_at|short_date }}</td>
@@ -98,10 +99,10 @@
         <form method="post" enctype="multipart/form-data" class="form mt-sm">
           {{ csrf() }}<input type="hidden" name="action" value="upload">
           <div class="grid-2">
-            <label>Type<select name="category" required>{% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-            <label>File <span class="muted">(PDF, PNG or JPG)</span><input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+            <label for="f-category">Type<select id="f-category" name="category" required>{% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+            <label for="f-file">File <span class="muted">(PDF, PNG or JPG)</span><input id="f-file" type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
           </div>
-          <label>Note<input name="description" maxlength="300"></label>
+          <label for="f-description">Note<input id="f-description" name="description" maxlength="300"></label>
           <button class="btn btn-light" type="submit">Upload</button>
         </form>
       </details>

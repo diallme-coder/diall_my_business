@@ -11,7 +11,7 @@
     {% for s in c["items"] %}
       <div class="service-card" data-reveal>
         <div class="service-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ service_icons[loop.index0 % 6] }}"/></svg></div>
-        <h3>{{ s.title }}</h3><p>{{ s.text }}</p>
+        <h2 class="card-title">{{ s.title }}</h2><p>{{ s.text }}</p>
       </div>
     {% endfor %}
   </div>

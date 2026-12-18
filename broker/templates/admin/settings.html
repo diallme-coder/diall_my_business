@@ -19,40 +19,40 @@
       {% endfor %}
     </div>
     <div class="grid-3 mt">
-      <label>Appointment length (minutes)<input type="number" name="slot_minutes" min="10" max="240" step="5" value="{{ site.slot_minutes }}"></label>
-      <label>Minimum notice (hours)<input type="number" name="min_notice_hours" min="0" max="336" value="{{ site.min_notice_hours }}"></label>
-      <label>Book up to (days ahead)<input type="number" name="max_days_ahead" min="1" max="365" value="{{ site.max_days_ahead }}"></label>
+      <label for="f-slot_minutes">Appointment length (minutes)<input id="f-slot_minutes" type="number" name="slot_minutes" min="10" max="240" step="5" value="{{ site.slot_minutes }}"></label>
+      <label for="f-min_notice_hours">Minimum notice (hours)<input id="f-min_notice_hours" type="number" name="min_notice_hours" min="0" max="336" value="{{ site.min_notice_hours }}"></label>
+      <label for="f-max_days_ahead">Book up to (days ahead)<input id="f-max_days_ahead" type="number" name="max_days_ahead" min="1" max="365" value="{{ site.max_days_ahead }}"></label>
     </div>
-    <label>Closed dates (holidays) <span class="muted">YYYY-MM-DD, separated by commas</span>
-      <textarea name="closed_dates" rows="2" placeholder="2026-12-25, 2027-01-01">{{ site.closed_dates|join(', ') }}</textarea></label>
-    <label>Time zone<select name="timezone">{% for z in zones %}<option {% if z == site.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
+    <label for="f-closed_dates">Closed dates (holidays) <span class="muted">YYYY-MM-DD, separated by commas</span>
+      <textarea id="f-closed_dates" name="closed_dates" rows="2" placeholder="2026-12-25, 2027-01-01">{{ site.closed_dates|join(', ') }}</textarea></label>
+    <label for="f-timezone">Time zone<select id="f-timezone" name="timezone">{% for z in zones %}<option {% if z == site.timezone %}selected{% endif %}>{{ z }}</option>{% endfor %}</select></label>
   </section>
   <section class="panel">
     <h2>Medicare disclaimer</h2>
     <p class="muted small">Medicare rules (42 CFR 422.2267(e)(41)) require agencies that sell for more than one Medicare plan organization to
       show this disclaimer on the website and in emails. Update the numbers whenever your carrier contracts change.</p>
-    <label class="check"><input type="checkbox" name="medicare_disclaimer_enabled" value="1" {% if site.medicare_disclaimer_enabled %}checked{% endif %}>
+    <label for="f-medicare_disclaimer_enabled" class="check"><input id="f-medicare_disclaimer_enabled" type="checkbox" name="medicare_disclaimer_enabled" value="1" {% if site.medicare_disclaimer_enabled %}checked{% endif %}>
       <span>Show the Medicare disclaimer (turn off only if you don't sell Medicare plans)</span></label>
     <div class="grid-3">
-      <label>Number of organizations you represent<input name="tpmo_org_count" inputmode="numeric" value="{{ site.tpmo_org_count }}"></label>
-      <label>Number of plans they offer in your area<input name="tpmo_plan_count" inputmode="numeric" value="{{ site.tpmo_plan_count }}"></label>
-      <label class="check" style="align-self:end"><input type="checkbox" name="tpmo_sells_all" value="1" {% if site.tpmo_sells_all %}checked{% endif %}>
+      <label for="f-tpmo_org_count">Number of organizations you represent<input id="f-tpmo_org_count" name="tpmo_org_count" inputmode="numeric" value="{{ site.tpmo_org_count }}"></label>
+      <label for="f-tpmo_plan_count">Number of plans they offer in your area<input id="f-tpmo_plan_count" name="tpmo_plan_count" inputmode="numeric" value="{{ site.tpmo_plan_count }}"></label>
+      <label for="f-tpmo_sells_all" class="check" style="align-self:end"><input id="f-tpmo_sells_all" type="checkbox" name="tpmo_sells_all" value="1" {% if site.tpmo_sells_all %}checked{% endif %}>
         <span>We sell for <strong>every</strong> Medicare plan organization in our area</span></label>
     </div>
     <div class="disclaimer-box">Preview: {{ medicare_disclaimer() or 'Disclaimer turned off' }}</div>
   </section>
   <section class="panel">
     <h2>Booking without an account</h2>
-    <label class="check"><input type="checkbox" name="allow_guest_booking" value="1" {% if site.allow_guest_booking %}checked{% endif %}>
+    <label for="f-allow_guest_booking" class="check"><input id="f-allow_guest_booking" type="checkbox" name="allow_guest_booking" value="1" {% if site.allow_guest_booking %}checked{% endif %}>
       <span>Let visitors request an appointment with just their name, email and phone (no account).
       They get a private link by email to view, cancel or send documents.</span></label>
-    <label>Private links stop working this many days after the appointment
-      <input type="number" name="guest_link_days" min="1" max="365" value="{{ site.guest_link_days or 30 }}" style="max-width:140px"></label>
+    <label for="f-guest_link_days">Private links stop working this many days after the appointment
+      <input id="f-guest_link_days" type="number" name="guest_link_days" min="1" max="365" value="{{ site.guest_link_days or 30 }}" style="max-width:140px"></label>
   </section>
   <section class="panel">
     <h2>Notifications</h2>
-    <label>Send new-request alerts to this email <span class="muted">(optional, e.g. a shared office inbox)</span>
-      <input type="email" name="staff_notify_email" value="{{ site.staff_notify_email }}"></label>
+    <label for="f-staff_notify_email">Send new-request alerts to this email <span class="muted">(optional, e.g. a shared office inbox)</span>
+      <input id="f-staff_notify_email" type="email" name="staff_notify_email" value="{{ site.staff_notify_email }}"></label>
     <p class="small muted">Staff with the “Manage appointments” permission also get in-app notifications.</p>
   </section>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>

@@ -13,6 +13,16 @@
   {% endwith %}
 {% endmacro %}
 
+{# Accessible field errors: {{ fattr('email') }} inside the input tag, {{ ferr('email') }} right after the field. #}
+{% macro fattr(name, hint=None) -%}
+  {%- set e = field_errors().get(name) -%}
+  {%- if e %} aria-invalid="true" aria-describedby="err-{{ name }}{{ ' ' ~ hint if hint }}"{% elif hint %} aria-describedby="{{ hint }}"{% endif -%}
+{%- endmacro %}
+{% macro ferr(name) -%}
+  {%- set e = field_errors().get(name) -%}
+  {%- if e %}<p class="field-error" id="err-{{ name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z"/></svg><span>{{ e }}</span></p>{% endif -%}
+{%- endmacro %}
+
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
 {% macro status_badge(status) %}<span class="badge badge-{{ status }}">{{ APPT_STATUSES.get(status, status) }}</span>{% endmacro %}

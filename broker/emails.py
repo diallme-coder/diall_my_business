@@ -102,7 +102,8 @@ def wrap_html(subject, body_markdown):
     content = str(render_text(body_markdown, link_style=link_style))
     content = content.replace("<p>", '<p style="margin:0 0 14px;line-height:1.55;">')
     content = content.replace("<ul>", '<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7;">')
-    content = content.replace("<h3>", f'<h3 style="margin:18px 0 8px;color:{t["primary_dark"]};">')
+    content = content.replace("<h2>", f'<h2 style="margin:18px 0 8px;font-size:18px;color:{t["primary_dark"]};">')
+    content = content.replace("<h3>", f'<h3 style="margin:14px 0 6px;font-size:16px;color:{t["primary_dark"]};">')
     address = str(escape(s.get("contact_address", ""))).replace("\n", "<br>")
     # Medicare rules require the disclaimer in electronic communications too.
     legal = escape(" ".join(x for x in (medicare_disclaimer(s), NON_AFFILIATION_TEXT, s.get("license_text", "")) if x))

@@ -9,20 +9,21 @@
       {% for v, l in [('upcoming','Upcoming'),('past','Past'),('all','All dates')] %}
         <a class="{{ 'on' if scope == v }}" href="{{ url_for('staff.appointments', scope=v, status=status, q=q, mine=request.args.mine) }}">{{ l }}</a>{% endfor %}
     </div>
-    <select name="status" data-autosubmit>
+<label class="filter-field" for="flt-status"><span>Status</span>
+    <select id="flt-status" name="status" data-autosubmit>
       <option value="">All statuses</option>
       {% for k, v in APPT_STATUSES.items() %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-    </select>
+    </select></label>
     <input type="hidden" name="scope" value="{{ scope }}">
     {% if current_user.role == 'admin' or has_perm('all_appointments') %}
-    <label class="check inline"><input type="checkbox" name="mine" value="1" {% if request.args.mine %}checked{% endif %} data-autosubmit> Only mine</label>
+    <label for="f-mine" class="check inline"><input id="f-mine" type="checkbox" name="mine" value="1" {% if request.args.mine %}checked{% endif %} data-autosubmit> Only mine</label>
     {% else %}<span class="small muted">Showing your appointments and unassigned requests</span>{% endif %}
-    <input type="search" name="q" value="{{ q }}" placeholder="Search customer name, email, phone">
+<label class="filter-field" for="flt-q"><span>Search</span><input id="flt-q" type="search" name="q" value="{{ q }}" placeholder="Customer name, email or phone"></label>
     <button class="btn btn-light" type="submit">Filter</button>
   </form>
   {% if rows %}
     <div class="table-wrap"><table class="table" data-table>
-      <thead><tr><th>Date &amp; time</th><th>Customer</th><th>Type</th><th>Topic</th><th>Broker</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Customer</th><th scope="col">Type</th><th scope="col">Topic</th><th scope="col">Broker</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
       <tbody>
         {% for a in rows %}
           <tr>

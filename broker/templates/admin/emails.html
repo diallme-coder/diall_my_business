@@ -6,13 +6,13 @@
 {% if mail_mode != 'smtp' %}<div class="banner banner-warning">Email is in <strong>console mode</strong>: messages are recorded here but not delivered. Set <code>MAIL_MODE=smtp</code> and your SMTP settings to send real email.</div>{% endif %}
 <div class="panel">
   <form class="filters" method="get">
-    <input type="search" name="q" value="{{ q }}" placeholder="Recipient or subject">
-    <select name="status" data-autosubmit><option value="">Any status</option>{% for s in ['sent','logged','queued','failed'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+<label class="filter-field" for="flt-q"><span>Search</span><input id="flt-q" type="search" name="q" value="{{ q }}" placeholder="Recipient or subject"></label>
+<label class="filter-field" for="flt-status"><span>Status</span><select id="flt-status" name="status" data-autosubmit><option value="">Any status</option>{% for s in ['sent','logged','queued','failed'] %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
     <button class="btn btn-light" type="submit">Filter</button>
   </form>
   {% if rows %}
   <div class="table-wrap"><table class="table table-dense" data-table data-page-size="1000">
-    <thead><tr><th>Date</th><th>To</th><th>Subject</th><th>Template</th><th>Sent by</th><th>Status</th></tr></thead>
+    <thead><tr><th scope="col">Date</th><th scope="col">To</th><th scope="col">Subject</th><th scope="col">Template</th><th scope="col">Sent by</th><th scope="col">Status</th></tr></thead>
     <tbody>{% for e in rows %}<tr>
       <td class="nowrap" data-sort="{{ e.created_at }}">{{ e.created_at|datetime }}</td><td>{{ e.to_email }}</td>
       <td><a href="{{ url_for('admin.email_view', eid=e.id) }}">{{ e.subject }}</a></td>

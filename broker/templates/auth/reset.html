@@ -1,12 +1,13 @@
 {% extends "auth/layout.html" %}
+{% from "partials/macros.html" import fattr, ferr %}
 {% block title %}Choose a new password · {{ site.agency_name }}{% endblock %}
 {% block content %}
 <h1>Choose a new password</h1>
 <form method="post" class="form">
   {{ csrf() }}
-  <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="10" autofocus>
-    <small class="hint">At least 10 characters with a letter and a number.</small></label>
-  <label>Confirm password<input type="password" name="confirm_password" autocomplete="new-password" required></label>
+  <label for="f-password">New password<input id="f-password" type="password" name="password" autocomplete="new-password" required minlength="10" autofocus{{ fattr('password') }}>
+    <small class="hint">At least 10 characters with a letter and a number.</small></label>{{ ferr('password') }}
+  <label for="f-confirm_password">Confirm password<input id="f-confirm_password" type="password" name="confirm_password" autocomplete="new-password" required{{ fattr('confirm_password') }}></label>{{ ferr('confirm_password') }}
   <button class="btn btn-primary btn-block" type="submit">Save password</button>
 </form>
 {% endblock %}

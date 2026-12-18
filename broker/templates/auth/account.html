@@ -6,32 +6,32 @@
   {{ csrf() }}
   <h2>Personal information</h2>
   <div class="grid-2">
-    <label>First name<input name="first_name" value="{{ form.first_name }}" required></label>
-    <label>Last name<input name="last_name" value="{{ form.last_name }}" required></label>
-    <label>Email<input value="{{ current_user.email }}" disabled><small class="hint">Contact us to change your email.</small></label>
-    <label>Phone<input type="tel" name="phone" value="{{ form.phone }}"></label>
+    <label for="f-first_name">First name<input id="f-first_name" name="first_name" value="{{ form.first_name }}" autocomplete="given-name" required></label>
+    <label for="f-last_name">Last name<input id="f-last_name" name="last_name" value="{{ form.last_name }}" autocomplete="family-name" required></label>
+    <label for="f-email-ro">Email<input id="f-email-ro" value="{{ current_user.email }}" autocomplete="email" disabled><small class="hint">Contact us to change your email.</small></label>
+    <label for="f-phone">Phone<input id="f-phone" type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"></label>
   </div>
   {% if current_user.role == 'customer' %}
   <div class="grid-2">
-    <label>Date of birth<input type="date" name="date_of_birth" value="{{ form.date_of_birth }}"></label>
-    <label>Preferred language
-      <select name="preferred_language">{% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}<option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label for="f-date_of_birth">Date of birth<input id="f-date_of_birth" type="date" name="date_of_birth" value="{{ form.date_of_birth }}" autocomplete="bday"></label>
+    <label for="f-preferred_language">Preferred language
+      <select id="f-preferred_language" name="preferred_language" autocomplete="language">{% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}<option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
   </div>
-  <label>Street address<input name="address" value="{{ form.address }}" autocomplete="street-address"></label>
+  <label for="f-address">Street address<input id="f-address" name="address" value="{{ form.address }}" autocomplete="street-address"></label>
   <div class="grid-3">
-    <label>City<input name="city" value="{{ form.city }}"></label>
-    <label>State<input name="state" value="{{ form.state }}" maxlength="30"></label>
-    <label>ZIP code<input name="zip" value="{{ form.zip }}" maxlength="10"></label>
+    <label for="f-city">City<input id="f-city" name="city" value="{{ form.city }}" autocomplete="address-level2"></label>
+    <label for="f-state">State<input id="f-state" name="state" value="{{ form.state }}" maxlength="30" autocomplete="address-level1"></label>
+    <label for="f-zip">ZIP code<input id="f-zip" name="zip" value="{{ form.zip }}" maxlength="10" autocomplete="postal-code" inputmode="numeric"></label>
   </div>
   <h2 class="mt">Coverage details</h2>
   <div class="grid-3">
-    <label>Household size<input name="household_size" value="{{ form.household_size }}" inputmode="numeric"></label>
-    <label>Preferred contact
-      <select name="preferred_contact">{% for v,l in [('email','Email'),('phone','Phone'),('text','Text message')] %}<option value="{{ v }}" {% if form.preferred_contact == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-    <label>Current coverage<input name="current_coverage" value="{{ form.current_coverage }}" placeholder="e.g. None, Employer, Medicaid"></label>
+    <label for="f-household_size">Household size<input id="f-household_size" name="household_size" value="{{ form.household_size }}" inputmode="numeric"></label>
+    <label for="f-preferred_contact">Preferred contact
+      <select id="f-preferred_contact" name="preferred_contact">{% for v,l in [('email','Email'),('phone','Phone'),('text','Text message')] %}<option value="{{ v }}" {% if form.preferred_contact == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label for="f-current_coverage">Current coverage<input id="f-current_coverage" name="current_coverage" value="{{ form.current_coverage }}" placeholder="e.g. None, Employer, Medicaid"></label>
   </div>
   {% else %}
-    <label>Job title<input name="title" value="{{ form.title }}" placeholder="e.g. Licensed Health Insurance Broker"></label>
+    <label for="f-title">Job title<input id="f-title" name="title" value="{{ form.title }}" autocomplete="organization-title" placeholder="e.g. Licensed Health Insurance Broker"></label>
   {% endif %}
   <div class="form-actions"><button class="btn btn-primary" type="submit">Save profile</button></div>
 </form>

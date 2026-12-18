@@ -1,29 +1,31 @@
 {% extends "auth/layout.html" %}
+{% from "partials/macros.html" import fattr, ferr %}
 {% block title %}Create account · {{ site.agency_name }}{% endblock %}
 {% block content %}
 <h1>Create your account</h1>
 <p class="muted">Free and secure. It takes less than a minute.</p>
 <form method="post" class="form" novalidate>
   {{ csrf() }}
+  <p class="req-note">All fields are required unless marked optional.</p>
   <div class="grid-2">
-    <label>First name<input name="first_name" value="{{ form.first_name }}" autocomplete="given-name" required></label>
-    <label>Last name<input name="last_name" value="{{ form.last_name }}" autocomplete="family-name" required></label>
+    <div><label for="f-first_name">First name<input id="f-first_name" name="first_name" value="{{ form.first_name }}" autocomplete="given-name" required{{ fattr('first_name') }}></label>{{ ferr('first_name') }}</div>
+    <div><label for="f-last_name">Last name<input id="f-last_name" name="last_name" value="{{ form.last_name }}" autocomplete="family-name" required{{ fattr('last_name') }}></label>{{ ferr('last_name') }}</div>
   </div>
-  <label>Email<input type="email" name="email" value="{{ form.email }}" autocomplete="email" required></label>
+  <label for="f-email">Email<input id="f-email" type="email" name="email" value="{{ form.email }}" autocomplete="email" required{{ fattr('email') }}></label>{{ ferr('email') }}
   <div class="grid-2">
-    <label>Phone<input type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"></label>
-    <label>Preferred language
-      <select name="preferred_language">
+    <label for="f-phone">Phone <span class="opt">(optional)</span><input id="f-phone" type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"></label>
+    <label for="f-preferred_language">Preferred language
+      <select id="f-preferred_language" name="preferred_language">
         {% for l in ['English','Spanish','French','Haitian Creole','Chinese','Russian','Arabic','Other'] %}
           <option {% if form.preferred_language == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
       </select></label>
   </div>
-  <label>Password<input type="password" name="password" autocomplete="new-password" required minlength="10">
-    <small class="hint">At least 10 characters with a letter and a number.</small></label>
-  <label>Confirm password<input type="password" name="confirm_password" autocomplete="new-password" required></label>
-  <label class="check"><input type="checkbox" name="consent" value="1" {% if form.consent %}checked{% endif %}>
+  <label for="f-password">Password<input id="f-password" type="password" name="password" autocomplete="new-password" required minlength="10"{{ fattr('password') }}>
+    <small class="hint">At least 10 characters with a letter and a number.</small></label>{{ ferr('password') }}
+  <label for="f-confirm_password">Confirm password<input id="f-confirm_password" type="password" name="confirm_password" autocomplete="new-password" required{{ fattr('confirm_password') }}></label>{{ ferr('confirm_password') }}
+  <label for="f-consent" class="check"><input id="f-consent" type="checkbox" name="consent" value="1" required data-msg-missing="Check this box to agree to the privacy notice. We need it to create your account." {% if form.consent %}checked{% endif %}{{ fattr('consent') }}>
     <span>I agree that {{ site.agency_name }} may store my information and documents to help me with health insurance, as described in the
-      <a href="{{ url_for('public.privacy') }}" target="_blank" rel="noopener">privacy notice</a>.</span></label>
+      <a href="{{ url_for('public.privacy') }}" target="_blank" rel="noopener">privacy notice</a>.</span></label>{{ ferr('consent') }}
   <button class="btn btn-primary btn-block" type="submit">Create account</button>
 </form>
 <p class="center muted mt">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>

@@ -19,7 +19,7 @@
   <div class="panel-head"><h2>History</h2></div>
   {% if past %}
     <div class="table-wrap"><table class="table" data-table data-page-size="15">
-      <thead><tr><th>Date &amp; time</th><th>Type</th><th>Broker</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Type</th><th scope="col">Broker</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
       <tbody>{% for a in past %}<tr>
         <td data-sort="{{ a.start_at }}">{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td>
         <td>{{ (a.b_first ~ ' ' ~ a.b_last) if a.b_first else '—' }}</td><td>{{ status_badge(a.status) }}</td>

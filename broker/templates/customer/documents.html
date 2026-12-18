@@ -8,7 +8,7 @@
     <div class="panel-head"><h2>Uploaded documents</h2></div>
     {% if docs %}
       <div class="table-wrap"><table class="table" data-table data-page-size="15">
-        <thead><tr><th>File</th><th>Type</th><th>Uploaded</th><th></th></tr></thead>
+        <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Uploaded</th><th scope="col"></th></tr></thead>
         <tbody>
           {% for d in docs %}
             <tr>
@@ -31,17 +31,17 @@
       <h2>Upload documents</h2>
       <form method="post" enctype="multipart/form-data" class="form" data-upload>
         {{ csrf() }}
-        <label>Document type
-          <select name="category" required>
+        <label for="f-category">Document type
+          <select id="f-category" name="category" required>
             <option value="">Choose…</option>
             {% for k, v in DOC_CATEGORIES.items() %}<option value="{{ k }}">{{ v }}{{ ' ✓' if k in have }}</option>{% endfor %}
           </select></label>
-        <label class="dropzone" data-dropzone>
-          <input type="file" name="files" multiple required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+        <label for="f-files" class="dropzone" data-dropzone>
+          <input id="f-files" type="file" name="files" multiple required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
           <span class="dz-text"><strong>Choose files</strong> or drag them here<br><small>PDF, PNG or JPG · up to {{ (config.MAX_CONTENT_LENGTH // 1048576) }} MB total</small></span>
           <span class="dz-files" data-dz-files></span>
         </label>
-        <label>Note <span class="muted">(optional)</span><input name="description" maxlength="300" placeholder="e.g. 2025 W-2 for both spouses"></label>
+        <label for="f-description">Note <span class="muted">(optional)</span><input id="f-description" name="description" maxlength="300" placeholder="e.g. 2025 W-2 for both spouses"></label>
         <button class="btn btn-primary btn-block" type="submit">Upload securely</button>
       </form>
       <p class="small muted mt-sm">🔒 Your files are private. Only you and authorized agency staff can see them, and we use them only to help with your health coverage. <a href="{{ url_for('public.privacy') }}">Privacy notice</a></p>

@@ -40,9 +40,9 @@
           <label>Assign broker
             <select name="broker_id">{% for b in brokers %}<option value="{{ b.id }}" {% if b.id == current_user.id %}selected{% endif %}>{{ b.first_name }} {{ b.last_name }}</option>{% endfor %}</select></label>
           {% if appt.appt_type == 'in_person' %}
-            <label>Location<input name="location" value="{{ site.office_location }}"></label>
+            <label for="f-location">Location<input id="f-location" name="location" value="{{ site.office_location }}"></label>
           {% elif appt.appt_type == 'video' %}
-            <label>Video meeting link<input type="url" name="meeting_link" placeholder="https://meet.google.com/… or Teams/Zoom link"></label>
+            <label for="f-meeting_link">Video meeting link<input id="f-meeting_link" type="url" name="meeting_link" placeholder="https://meet.google.com/… or Teams/Zoom link"></label>
           {% else %}
             <label>Phone number we'll call<input value="{{ customer.phone or 'Not provided' }}" disabled></label>
           {% endif %}
@@ -67,7 +67,7 @@
       <form method="post" action="{{ url_for('staff.appointment_action', appt_id=appt.id) }}" class="form">
         {{ csrf() }}<input type="hidden" name="action" value="reschedule">
         <div class="grid-2">
-          <label>New date &amp; time ({{ site.timezone.replace('_', ' ') }})<input type="datetime-local" name="new_start" value="{{ local_value }}" required></label>
+          <label for="f-new_start">New date &amp; time ({{ site.timezone.replace('_', ' ') }})<input id="f-new_start" type="datetime-local" name="new_start" value="{{ local_value }}" required></label>
           {% if appt.status == 'confirmed' %}
           <label>Broker<select name="broker_id">{% for b in brokers %}<option value="{{ b.id }}" {% if b.id == appt.broker_id %}selected{% endif %}>{{ b.first_name }} {{ b.last_name }}</option>{% endfor %}</select></label>
           {% endif %}

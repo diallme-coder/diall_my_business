@@ -25,7 +25,7 @@
       <h3>Need to cancel?</h3>
       <form method="post" action="{{ url_for('customer.cancel_appointment', appt_id=appt.id) }}" class="form" data-confirm="Cancel this appointment?">
         {{ csrf() }}
-        <label>Reason <span class="muted">(optional)</span><textarea name="reason" rows="2" maxlength="500"></textarea></label>
+        <label for="f-reason">Reason <span class="muted">(optional)</span><textarea id="f-reason" name="reason" rows="2" maxlength="500"></textarea></label>
         <button class="btn btn-danger-outline btn-block" type="submit">Cancel appointment</button>
       </form>
       <p class="small muted mt-sm">To reschedule, cancel and book a new time, or call {{ site.contact_phone }}.</p>

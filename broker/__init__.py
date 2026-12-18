@@ -31,7 +31,7 @@ def create_app(overrides=None):
     from . import db
     db.init_app(app)
 
-    from . import appointments, core, security
+    from . import appointments, core, privacy, security
     from .emails import get_template  # noqa: F401
 
     @app.before_request
@@ -39,6 +39,7 @@ def create_app(overrides=None):
         if request.endpoint == "backups.import_backup":   # backup files can be large
             request.max_content_length = app.config["BACKUP_MAX_UPLOAD_MB"] * 1024 * 1024
         security.load_current_user()
+        privacy.apply_gpc_to_account()   # Sec-GPC: 1 from a signed-in person also opts out their account
         if g.get("idle_timeout"):
             msg = f"You were signed out after {g.idle_timeout} minutes of inactivity. Please sign in again."
             if request.endpoint in security.BACKGROUND_ENDPOINTS or request.accept_mimetypes.best == "application/json" \
@@ -52,16 +53,22 @@ def create_app(overrides=None):
         security.check_csrf()
         return security.enforce_route_policy()
 
-    csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-           "font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; "
-           "base-uri 'self'; form-action 'self' https://accounts.google.com https://login.microsoftonline.com")
+    def csp():
+        # Third-party hosts appear only when this visitor allowed their category (privacy.py), so a tracker
+        # added outside the consent gate is blocked by the browser.
+        extra = " ".join(privacy.csp_hosts()) if request.endpoint and request.endpoint != "static" else ""
+        extra = (" " + extra) if extra else ""
+        return ("default-src 'self'; script-src 'self'" + extra + "; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:" + extra + "; font-src 'self'; connect-src 'self'" + extra + "; "
+                "frame-src 'self'" + extra + "; frame-ancestors 'self'; object-src 'none'; "
+                "base-uri 'self'; form-action 'self' https://accounts.google.com https://login.microsoftonline.com")
 
     @app.after_request
     def _headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        resp.headers.setdefault("Content-Security-Policy", csp)   # files/media set their own stricter policy
+        resp.headers.setdefault("Referrer-Policy", "same-origin")   # page addresses never leave the site
+        resp.headers.setdefault("Content-Security-Policy", csp())   # files/media set their own stricter policy
         resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
         if request.is_secure:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -110,6 +117,9 @@ def create_app(overrides=None):
         offered_plans=core.offered_plans, carrier_disclosure=core.carrier_disclosure, plan_name=core.plan_name,
         booking_topics=core.booking_topics, is_medicare_topic=core.is_medicare_topic, medicare_plan_names=core.medicare_plan_names,
         PLAN_CATALOG=core.PLAN_CATALOG, PLAN_GROUPS=core.PLAN_GROUPS, NYSOH_CONTACT=core.NYSOH_CONTACT,
+        field_errors=core.field_errors, privacy_state=privacy.state, privacy_scripts=privacy.scripts_for_page, show_privacy_banner=privacy.show_banner,
+        privacy_storage_to_clear=privacy.storage_to_clear, PRIVACY_CATEGORIES=privacy.CATEGORIES,
+        PRIVACY_INVENTORY=privacy.INVENTORY, PRIVACY_SCRIPTS=privacy.SCRIPTS,
     )
     app.jinja_env.filters.update(
         md=core.render_text, date=core.fmt_date, short_date=core.fmt_short_date, time=core.fmt_time,

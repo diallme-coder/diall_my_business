@@ -6,7 +6,7 @@
 <form method="post" enctype="multipart/form-data" class="panel form cms-form">
   {{ csrf() }}
   <div class="panel-head"><h2>{{ page.title }}</h2><a class="btn btn-light btn-sm" href="{{ view_url }}" target="_blank" rel="noopener">View live page ↗</a></div>
-  <label>Page name (shown in the browser tab)<input name="title" value="{{ page.title }}" required></label>
+  <label for="f-title">Page name (shown in the browser tab)<input id="f-title" name="title" value="{{ page.title }}" required></label>
   {% for f in fields %}
     {% if f.kind == 'text' %}
       <label>{{ f.label }}<input name="{{ f.name }}" value="{{ f.value }}"></label>
@@ -17,9 +17,9 @@
         <small class="hint">Formatting: start a line with <code>## </code> for a heading, <code>- </code> for a bullet. Use <code>**bold**</code> and <code>[link text](https://…)</code>.</small></label>
     {% elif f.kind == 'image' %}
       <div class="image-field">
-        <span class="label-text">{{ f.label }}</span>
+        <label class="label-text" for="img-{{ f.name }}">{{ f.label }}</label>
         {% if f.value %}<img src="{{ f.value }}" alt="" class="thumb"><label class="check"><input type="checkbox" name="{{ f.name }}__remove" value="1"> Remove image</label>{% endif %}
-        <input type="file" name="{{ f.name }}" accept="image/*">
+        <input id="img-{{ f.name }}" type="file" name="{{ f.name }}" accept="image/*">
       </div>
     {% elif f.kind == 'list' %}
       <fieldset class="fieldset repeater" data-repeater="{{ f.name }}">

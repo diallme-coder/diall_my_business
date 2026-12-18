@@ -208,6 +208,17 @@ Set `MAIL_MODE=smtp` and the SMTP settings. Examples:
 - After a timeout, the person sees "You were signed out after N minutes of inactivity" and returns to the same page after signing in. Each timeout is recorded in the audit log.
 - Change the limits with the environment variables `IDLE_MINUTES_CUSTOMER`, `IDLE_MINUTES_STAFF` and `IDLE_MINUTES_ADMIN`. Sessions still end after `SESSION_HOURS` (default 8) no matter what.
 
+## Accessibility and privacy controls
+
+* **WCAG 2.2 Level AA** on every page: skip link, one `h1` per page, labelled fields with plain-language errors tied to
+  each field, 3:1 focus rings, 24 px targets, contrast computed for every theme, colour scheme and admin colour,
+  Escape and focus trapping for menus and dialogs, 320 px reflow. No overlay widgets. Statement at `/accessibility`.
+* **Privacy:** no third-party scripts today. Any future one must go through `broker/privacy.py` (consent by category,
+  CSP lists its host only when allowed, never on sign-in, portal or booking pages). **Global Privacy Control** is
+  honored in the browser and on the server and saved on the account. Every page links to **Your Privacy Choices**
+  (`/privacy-choices`, no account or email needed). The full inventory is on `/privacy#inventory`.
+* Details, rules for adding scripts, and the release checklist: [`docs/ACCESSIBILITY_PRIVACY.md`](docs/ACCESSIBILITY_PRIVACY.md).
+
 ## Security notes
 - Passwords are hashed with scrypt. Login locks after 5 failed attempts, every form has CSRF protection, and changing a password or disabling an account ends all open sessions.
 - Customer documents can include immigration and income records. Use HTTPS, encrypt and back up the data disk, and limit the *documents* permission to people who need it.

@@ -5,19 +5,19 @@
 {% block content %}
 <div class="panel">
   <form class="filters" method="get">
-    <select name="category"><option value="">All activity</option>{% for k, v in categories.items() %}<option value="{{ k }}" {% if request.args.category == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-    <input name="user" value="{{ request.args.user or '' }}" placeholder="Username / email">
-    <input name="action" value="{{ request.args.action or '' }}" placeholder="Action (e.g. login)">
-    <input name="ip" value="{{ request.args.ip or '' }}" placeholder="IP address">
-    <label class="inline small">From <input type="date" name="from" value="{{ request.args.get('from', '') }}"></label>
-    <label class="inline small">To <input type="date" name="to" value="{{ request.args.to or '' }}"></label>
+<label class="filter-field" for="flt-category"><span>Activity</span><select id="flt-category" name="category"><option value="">All activity</option>{% for k, v in categories.items() %}<option value="{{ k }}" {% if request.args.category == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label class="filter-field" for="flt-user"><span>User</span><input id="flt-user" name="user" value="{{ request.args.user or '' }}" placeholder="Username or email"></label>
+<label class="filter-field" for="flt-action"><span>Action</span><input id="flt-action" name="action" value="{{ request.args.action or '' }}" placeholder="For example: login"></label>
+<label class="filter-field" for="flt-ip"><span>IP address</span><input id="flt-ip" name="ip" value="{{ request.args.ip or '' }}"></label>
+    <label for="f-from" class="filter-field"><span>From</span><input id="f-from" type="date" name="from" value="{{ request.args.get('from', '') }}"></label>
+    <label for="f-to" class="filter-field"><span>To</span><input id="f-to" type="date" name="to" value="{{ request.args.to or '' }}"></label>
     <button class="btn btn-light" type="submit">Filter</button>
     <a class="btn btn-light" href="{{ url_for('admin.audit_export', **request.args) }}">⬇ Export CSV</a>
   </form>
   <p class="small muted">{{ total }} entr{{ 'y' if total == 1 else 'ies' }} · times shown in {{ site.timezone.replace('_', ' ') }}</p>
   {% if rows %}
   <div class="table-wrap"><table class="table table-dense" data-table data-page-size="1000">
-    <thead><tr><th>Username</th><th>Date</th><th>Time</th><th>IP address</th><th>Action performed</th><th>Details</th></tr></thead>
+    <thead><tr><th scope="col">Username</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">IP address</th><th scope="col">Action performed</th><th scope="col">Details</th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>

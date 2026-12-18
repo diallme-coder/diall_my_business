@@ -428,6 +428,9 @@ DEFAULT_EMAIL_TEMPLATES = [
 
 # Columns added after the first release. Existing databases get them on start-up.
 COLUMN_MIGRATIONS = [
+    ("users", "privacy_opt_out", "INTEGER NOT NULL DEFAULT 0"),   # opted out of sale/sharing/targeted ads (GPC or choices page)
+    ("users", "privacy_opt_out_at", "TEXT"),
+    ("users", "privacy_opt_out_source", "TEXT NOT NULL DEFAULT ''"),
     ("users", "is_guest", "INTEGER NOT NULL DEFAULT 0"),
     ("appointments", "manage_token", "TEXT"),
     ("documents", "appointment_id", "INTEGER REFERENCES appointments(id) ON DELETE SET NULL"),

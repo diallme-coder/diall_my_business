@@ -1,4 +1,5 @@
 {% extends "portal_layout.html" %}
+{% set page_has_h1 = true %}
 {% from "partials/macros.html" import empty, csrf %}
 {% block title %}Members · {{ site.agency_name }}{% endblock %}
 {% block page_title %}Members{% endblock %}
@@ -14,9 +15,9 @@
 
 <form class="invite-bar" method="post" action="{{ url_for('admin.user_new') }}">
   {{ csrf() }}<input type="hidden" name="invite" value="1"><input type="hidden" name="setup" value="email">
-  <label>First name<input name="first_name" required maxlength="80" autocomplete="off"></label>
-  <label>Last name<input name="last_name" required maxlength="80" autocomplete="off"></label>
-  <label class="invite-email">Invite by email<input type="email" name="email" required placeholder="name@{{ (site.contact_email or 'example.com').split('@')[-1] }}" autocomplete="off"></label>
+  <label for="f-first_name">First name<input id="f-first_name" name="first_name" required maxlength="80" autocomplete="off"></label>
+  <label for="f-last_name">Last name<input id="f-last_name" name="last_name" required maxlength="80" autocomplete="off"></label>
+  <label for="f-email" class="invite-email">Invite by email<input id="f-email" type="email" name="email" required placeholder="name@{{ (site.contact_email or 'example.com').split('@')[-1] }}" autocomplete="off"></label>
   <label>Role
     <select name="role">{% for r in invite_roles %}<option value="{{ r }}">{{ {'staff': 'Broker / staff', 'admin': 'Admin', 'customer': 'Customer'}[r] }}</option>{% endfor %}</select></label>
   <button class="btn btn-dark" type="submit">Send invite</button>

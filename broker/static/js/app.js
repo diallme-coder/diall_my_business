@@ -22,22 +22,151 @@
     });
   });
 
-  // Public mobile menu
-  var navToggle = $("[data-nav-toggle]");
-  if (navToggle) navToggle.addEventListener("click", function () {
-    var nav = $("[data-nav]");
-    var open = nav.classList.toggle("open");
-    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-  });
+  // Keep keyboard focus inside an open panel or dialog (Tab and Shift+Tab wrap around).
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), ' +
+                  'textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  function trapFocus(box, e) {
+    if (e.key !== "Tab") return;
+    var items = $$(FOCUSABLE, box).filter(function (el) { return el.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
 
-  // Portal mobile sidebar
+  // Public mobile menu: Escape closes it and returns focus to the button.
+  var navToggle = $("[data-nav-toggle]");
+  if (navToggle) {
+    var siteNav = $("[data-nav]");
+    var setNav = function (open) {
+      siteNav.classList.toggle("open", open);
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    navToggle.addEventListener("click", function () { setNav(!siteNav.classList.contains("open")); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && siteNav.classList.contains("open")) { setNav(false); navToggle.focus(); }
+    });
+  }
+
+  // Portal mobile sidebar: works as a dialog on small screens (focus moves in, stays in, Escape closes, focus returns).
   var sideToggle = $("[data-sidebar-toggle]");
   var sidebar = $("[data-sidebar]"), backdrop = $("[data-sidebar-backdrop]");
-  function closeSide() { sidebar.classList.remove("open"); backdrop.classList.remove("open"); }
-  if (sideToggle) {
-    sideToggle.addEventListener("click", function () { sidebar.classList.add("open"); backdrop.classList.add("open"); });
-    backdrop.addEventListener("click", closeSide);
+  function closeSide(restore) {
+    if (!sidebar.classList.contains("open")) return;
+    sidebar.classList.remove("open"); backdrop.classList.remove("open");
+    sideToggle.setAttribute("aria-expanded", "false");
+    if (restore !== false) sideToggle.focus();
   }
+  if (sideToggle) {
+    sideToggle.addEventListener("click", function () {
+      sidebar.classList.add("open"); backdrop.classList.add("open");
+      sideToggle.setAttribute("aria-expanded", "true");
+      var first = $(FOCUSABLE, sidebar); if (first) first.focus();
+    });
+    backdrop.addEventListener("click", function () { closeSide(); });
+    sidebar.addEventListener("keydown", function (e) {
+      if (!sidebar.classList.contains("open")) return;
+      if (e.key === "Escape") closeSide(); else trapFocus(sidebar, e);
+    });
+  }
+
+  // Menus built on <details> (row actions): Escape closes the open one and returns focus to its button;
+  // opening one closes the others.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var open = e.target.closest ? e.target.closest("details[open]") : null;
+    if (open && !open.closest(".idle-dialog")) {
+      open.removeAttribute("open");
+      var s = $("summary", open); if (s) s.focus();
+    }
+  });
+  document.addEventListener("toggle", function (e) {
+    var d = e.target;
+    if (d.tagName === "DETAILS" && d.open && d.classList.contains("row-menu")) {
+      $$("details.row-menu[open]").forEach(function (o) { if (o !== d) o.removeAttribute("open"); });
+    }
+  }, true);
+
+  // Form validation, in plain language (WCAG 3.3.1 / 3.3.3). Each problem is written next to its field,
+  // tied to it with aria-describedby and aria-invalid, and listed in a summary that takes focus.
+  // Without JavaScript the browser's own checks and the server's checks still run.
+  var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z"/></svg>';
+  function fieldLabel(el) {
+    var lab = (el.id && $('label[for="' + el.id + '"]')) || el.closest("label");
+    var text = el.getAttribute("data-label") || (lab ? (lab.firstChild && lab.firstChild.nodeType === 3 ? lab.firstChild.textContent : lab.textContent) : el.name);
+    return (text || "this field").replace(/\s+/g, " ").replace(/\(optional\)/i, "").trim();
+  }
+  function problem(el) {
+    var v = el.validity, name = fieldLabel(el);
+    if (v.valueMissing && el.getAttribute("data-msg-missing")) return el.getAttribute("data-msg-missing");
+    if (v.valueMissing) {
+      if (el.type === "checkbox") return "Check this box to continue.";
+      if (/^confirm/i.test(name)) return "Type the password again to confirm it.";
+      if (el.tagName === "SELECT" || el.type === "radio") return "Choose " + name.toLowerCase() + ".";
+      return "Enter your " + name.toLowerCase() + ".";
+    }
+    if (v.typeMismatch && el.type === "email") return "Enter an email address like name@example.com.";
+    if (v.typeMismatch) return "Check the format of " + name.toLowerCase() + ".";
+    if (v.tooShort) return name + " needs at least " + el.minLength + " characters.";
+    if (v.tooLong) return name + " can have at most " + el.maxLength + " characters.";
+    if (v.rangeUnderflow || v.rangeOverflow) return name + " must be between " + (el.min || "the minimum") + " and " + (el.max || "the maximum") + ".";
+    if (v.patternMismatch) return el.getAttribute("title") || ("Check the format of " + name.toLowerCase() + ".");
+    return el.validationMessage || ("Check " + name.toLowerCase() + ".");
+  }
+  function clearError(el) {
+    var id = el.getAttribute("data-err-id");
+    if (!id) return;
+    var msg = document.getElementById(id); if (msg) msg.remove();
+    var rest = (el.getAttribute("aria-describedby") || "").split(" ").filter(function (x) { return x && x !== id; }).join(" ");
+    if (rest) el.setAttribute("aria-describedby", rest); else el.removeAttribute("aria-describedby");
+    el.removeAttribute("aria-invalid"); el.removeAttribute("data-err-id");
+  }
+  function showError(el, text) {
+    clearError(el);
+    if (!el.id) el.id = "f-" + (el.name || "field") + "-" + Math.random().toString(36).slice(2, 7);
+    var id = el.id + "-error", msg = document.createElement("p");
+    msg.className = "field-error"; msg.id = id;
+    msg.innerHTML = ICON + "<span></span>"; msg.lastChild.textContent = text;
+    var anchor = el.closest("label") || el;
+    if (el.type === "radio") anchor = el.closest("fieldset, .type-cards, [role=radiogroup]") || anchor;
+    anchor.insertAdjacentElement("afterend", msg);
+    el.setAttribute("aria-invalid", "true");
+    el.setAttribute("aria-describedby", ((el.getAttribute("aria-describedby") || "") + " " + id).trim());
+    el.setAttribute("data-err-id", id);
+  }
+  $$("form").forEach(function (form) {
+    if (form.hasAttribute("data-no-validate") || form.method.toLowerCase() !== "post") return;
+    if (!$$("[required], [type=email], [minlength], [pattern], [min], [max]", form).length) return;
+    form.setAttribute("novalidate", "");
+    form.addEventListener("submit", function (e) {
+      var bad = [], seen = {};
+      $$("input, select, textarea", form).forEach(function (el) {
+        if (el.disabled || el.type === "hidden") return;
+        if (el.type === "radio") { if (seen[el.name]) return; seen[el.name] = true; }
+        if (el.checkValidity()) { clearError(el); return; }
+        showError(el, problem(el)); bad.push(el);
+      });
+      var old = $(".error-summary[data-js]", form); if (old) old.remove();
+      if (!bad.length) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var box = document.createElement("div");
+      box.className = "error-summary"; box.setAttribute("data-js", ""); box.setAttribute("role", "alert"); box.tabIndex = -1;
+      var h = document.createElement("h2"); h.textContent = bad.length === 1 ? "Please fix 1 problem" : "Please fix " + bad.length + " problems";
+      var ul = document.createElement("ul");
+      bad.forEach(function (el) {
+        var li = document.createElement("li"), a = document.createElement("a");
+        a.href = "#" + el.id; a.textContent = document.getElementById(el.getAttribute("data-err-id")).textContent;
+        a.addEventListener("click", function (ev) { ev.preventDefault(); el.focus(); });
+        li.appendChild(a); ul.appendChild(li);
+      });
+      box.appendChild(h); box.appendChild(ul);
+      var csrfInput = $("input[name=csrf_token]", form);
+      form.insertBefore(box, csrfInput ? csrfInput.nextSibling : form.firstChild);
+      box.focus();
+    }, true);
+    form.addEventListener("input", function (e) { if (e.target.getAttribute && e.target.getAttribute("aria-invalid") && e.target.checkValidity()) clearError(e.target); });
+    form.addEventListener("change", function (e) { if (e.target.getAttribute && e.target.getAttribute("aria-invalid") && e.target.checkValidity()) clearError(e.target); });
+  });
 
   // Booking: month calendar + time list (like a scheduling page)
   var booking = $("[data-booking]");
@@ -381,12 +510,19 @@
         if (r.ok) { localSeen = Date.now(); store.set(localSeen); hide(); }
       }).catch(function () { pinging = false; });
     };
+    var returnTo = null;
     var show = function () {
       if (!dialog.hidden) return;
+      returnTo = document.activeElement;
       dialog.hidden = false;
       var stay = $("[data-idle-stay]", dialog); if (stay) stay.focus();
     };
-    var hide = function () { dialog.hidden = true; };
+    var hide = function () {
+      if (dialog.hidden) return;
+      dialog.hidden = true;
+      if (returnTo && returnTo.focus && document.contains(returnTo)) returnTo.focus();
+      returnTo = null;
+    };
     var onActivity = function () {
       if (ended || !dialog.hidden) return;          // while the warning is open, only its buttons count
       if (Date.now() - lastSeen() > PING_EVERY) ping();
@@ -396,7 +532,7 @@
     });
     $("[data-idle-stay]", dialog).addEventListener("click", ping);
     $("[data-idle-signout]", dialog).addEventListener("click", signOut);
-    dialog.addEventListener("keydown", function (e) { if (e.key === "Escape") ping(); });
+    dialog.addEventListener("keydown", function (e) { if (e.key === "Escape") ping(); else trapFocus(dialog, e); });
     var tick = function () {
       if (ended) return;
       var left = lastSeen() + total - Date.now();

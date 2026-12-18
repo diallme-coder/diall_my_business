@@ -16,7 +16,7 @@
     <p class="muted small">A backup is one .zip file with the whole database, website images and, if you choose, customer documents.</p>
     <form method="post" action="{{ url_for('backups.export') }}" data-backup-form class="form">
       {{ csrf() }}
-      <label class="check"><input type="checkbox" name="include_documents" value="1" checked> Include customer documents</label>
+      <label for="f-include_documents" class="check"><input id="f-include_documents" type="checkbox" name="include_documents" value="1" checked> Include customer documents</label>
       <div class="btn-row">
         <button class="btn btn-primary" type="submit" data-save-external>💾 Save to external disk</button>
         <button class="btn btn-light" type="submit" formaction="{{ url_for('backups.create') }}">Save a copy on the server</button>
@@ -31,12 +31,12 @@
     <h2>Automatic backups</h2>
     <form method="post" action="{{ url_for('backups.settings') }}" class="form">
       {{ csrf() }}
-      <label class="check"><input type="checkbox" name="backup_schedule_enabled" value="1" {% if site.backup_schedule_enabled %}checked{% endif %}> Back up automatically every day</label>
+      <label for="f-backup_schedule_enabled" class="check"><input id="f-backup_schedule_enabled" type="checkbox" name="backup_schedule_enabled" value="1" {% if site.backup_schedule_enabled %}checked{% endif %}> Back up automatically every day</label>
       <div class="grid-2">
-        <label>Time ({{ site.timezone.replace('_', ' ') }})<input type="time" name="backup_time" value="{{ site.backup_time or '02:00' }}"></label>
-        <label>Keep the last<input type="number" name="backup_keep" min="1" max="90" value="{{ site.backup_keep or 7 }}"><small class="hint">automatic backups (older ones are deleted)</small></label>
+        <label for="f-backup_time">Time ({{ site.timezone.replace('_', ' ') }})<input id="f-backup_time" type="time" name="backup_time" value="{{ site.backup_time or '02:00' }}"></label>
+        <label for="f-backup_keep">Keep the last<input id="f-backup_keep" type="number" name="backup_keep" min="1" max="90" value="{{ site.backup_keep or 7 }}"><small class="hint">automatic backups (older ones are deleted)</small></label>
       </div>
-      <label class="check"><input type="checkbox" name="backup_include_documents" value="1" {% if site.backup_include_documents %}checked{% endif %}> Include customer documents</label>
+      <label for="f-backup_include_documents" class="check"><input id="f-backup_include_documents" type="checkbox" name="backup_include_documents" value="1" {% if site.backup_include_documents %}checked{% endif %}> Include customer documents</label>
       <button class="btn btn-primary" type="submit">Save schedule</button>
     </form>
     <details class="mt"><summary>Use an external scheduler (Render Cron Job) instead</summary>
@@ -55,7 +55,7 @@
   <form method="post" action="{{ url_for('backups.import_backup') }}" enctype="multipart/form-data" class="form" data-confirm="Replace ALL current data with this backup?">
     {{ csrf() }}
     <div class="grid-3">
-      <label>Backup file (.zip, up to {{ max_upload_mb }} MB)<input type="file" name="backup" accept=".zip,application/zip" required></label>
+      <label for="f-backup">Backup file (.zip, up to {{ max_upload_mb }} MB)<input id="f-backup" type="file" name="backup" accept=".zip,application/zip" required></label>
       <label>Type {{ confirm_word }} to confirm<input name="confirm" autocomplete="off" required></label>
       <label>Your password<input type="password" name="password" autocomplete="current-password" required></label>
     </div>
@@ -68,7 +68,7 @@
   <p class="small muted">These sit on the same server disk as your data. Keep regular copies on your external disk as well.</p>
   {% if items %}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Backup</th><th>Type</th><th>Created</th><th>Size</th><th>Documents</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Backup</th><th scope="col">Type</th><th scope="col">Created</th><th scope="col">Size</th><th scope="col">Documents</th><th scope="col"></th></tr></thead>
     <tbody>
     {% for b in items %}
       <tr>

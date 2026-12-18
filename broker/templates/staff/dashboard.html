@@ -1,4 +1,5 @@
 {% extends "portal_layout.html" %}
+{% set page_has_h1 = true %}
 {% from "partials/macros.html" import status_badge, appt_type, empty, date_tile, csrf %}
 {% from "partials/charts.html" import kpi_card, insight_list, bar_chart, donut, hbars %}
 {% block title %}Broker dashboard · {{ site.agency_name }}{% endblock %}
@@ -108,7 +109,7 @@
       <div class="panel-head"><h2>Pending appointment requests</h2>{% if stats.pending %}<span class="badge badge-pending"><span data-live="pending">{{ stats.pending }}</span> waiting</span>{% endif %}</div>
       {% if pending %}
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>Customer</th><th>Requested time</th><th>Type</th><th>Received</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Customer</th><th scope="col">Requested time</th><th scope="col">Type</th><th scope="col">Received</th><th scope="col"></th></tr></thead>
           <tbody>{% for a in pending %}<tr>
             <td><strong>{{ a.c_first }} {{ a.c_last }}</strong><div class="small muted">{{ a.c_email }}</div></td>
             <td>{{ a.start_at|datetime }}</td><td>{{ appt_type(a.appt_type) }}</td><td class="muted">{{ a.created_at|ago }}</td>

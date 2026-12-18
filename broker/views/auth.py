@@ -1,7 +1,7 @@
 """Registration, sign in/out, email verification, password reset and account settings."""
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
-from ..core import audit, full_name
+from ..core import audit, form_error, full_name
 from ..db import execute, query, utcnow_str
 from ..emails import base_values, send_template
 from ..security import (consume_token, create_token, end_pending_tokens, get_user, hash_password, home_for, idle_minutes,
@@ -44,16 +44,17 @@ def register():
             flash("Too many sign-ups from your connection. Please try again later or call us.", "error")
             return render_template("auth/register.html", form=form), 429
         if not form.get("first_name", "").strip() or not form.get("last_name", "").strip():
-            errors.append("Please enter your first and last name.")
+            errors.append(("first_name" if not form.get("first_name", "").strip() else "last_name",
+                           "Please enter your first and last name."))
         if "@" not in email or "." not in email.split("@")[-1]:
-            errors.append("Please enter a valid email address.")
+            errors.append(("email", "Enter an email address like name@example.com."))
         problems = password_problems(password)
         if problems:
-            errors.append("Password needs " + ", ".join(problems) + ".")
+            errors.append(("password", "Password needs " + ", ".join(problems) + "."))
         if password != form.get("confirm_password"):
-            errors.append("Passwords do not match.")
+            errors.append(("confirm_password", "Passwords do not match. Type the same password in both boxes."))
         if not form.get("consent"):
-            errors.append("Please agree to the privacy notice to create an account.")
+            errors.append(("consent", "Please agree to the privacy notice to create an account."))
         existing = query("SELECT * FROM users WHERE email = ?", (email,), one=True) if not errors else None
         if existing and existing["role"] == "customer" and existing["is_guest"] and existing["is_active"]:
             # They booked before without an account. Prove email ownership before showing their history.
@@ -63,10 +64,10 @@ def register():
                   "account; your earlier appointments will be in it.", "success")
             return redirect(url_for("auth.login"))
         if existing:
-            errors.append("An account with that email already exists. Try signing in or resetting your password.")
+            errors.append(("email", "An account with that email already exists. Try signing in or resetting your password."))
         if errors:
-            for e in errors:
-                flash(e, "error")
+            for field, e in errors:
+                form_error(field, e)
             return render_template("auth/register.html", form=form), 400
         user_id = execute(
             "INSERT INTO users(email, password_hash, role, first_name, last_name, phone, preferred_language, created_at)"
@@ -99,7 +100,7 @@ def login():
         if not user or not verify_password(user["password_hash"], password):
             audit("login_failed", "auth", "Wrong email or password", user={"id": user["id"] if user else None,
                                                                             "email": email, "role": user["role"] if user else ""})
-            flash("Incorrect email or password.", "error")
+            form_error("password", "Incorrect email or password.")
             return render_template("auth/login.html", email=email), 401
         if not user["is_active"]:
             audit("login_blocked", "auth", "Sign-in attempt on a disabled account", user=user)
@@ -171,7 +172,10 @@ def reset_password(token):
         password = request.form.get("password", "")
         problems = password_problems(password)
         if problems or password != request.form.get("confirm_password"):
-            flash("Password needs " + ", ".join(problems) + "." if problems else "Passwords do not match.", "error")
+            if problems:
+                form_error("password", "Password needs " + ", ".join(problems) + ".")
+            else:
+                form_error("confirm_password", "Passwords do not match. Type the same password in both boxes.")
             return render_template("auth/reset.html", token=token), 400
         user_id = consume_token(token, "reset")
         end_pending_tokens(user_id)
@@ -239,13 +243,13 @@ def change_password():
         current = request.form.get("current_password", "")
         new = request.form.get("password", "")
         if not verify_password(g.user["password_hash"], current):
-            flash("Your current password is incorrect.", "error")
+            form_error("current_password", "Your current password is incorrect.")
         elif password_problems(new):
-            flash("New password needs " + ", ".join(password_problems(new)) + ".", "error")
+            form_error("password", "New password needs " + ", ".join(password_problems(new)) + ".")
         elif new != request.form.get("confirm_password"):
-            flash("New passwords do not match.", "error")
+            form_error("confirm_password", "New passwords do not match. Type the same password in both boxes.")
         elif new == current:
-            flash("Choose a password different from your current one.", "error")
+            form_error("password", "Choose a password different from your current one.")
         else:
             execute("UPDATE users SET password_hash=?, session_version=session_version+1, must_change_password=0 WHERE id=?",
                     (hash_password(new), g.user["id"]))

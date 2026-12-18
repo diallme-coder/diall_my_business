@@ -1,9 +1,10 @@
 """Public website pages (editable from the admin CMS) and booking without an account."""
 from datetime import date, datetime, timedelta, timezone
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, jsonify, make_response, redirect, render_template, request, url_for
 
 from .. import appointments as svc
+from .. import privacy as privacy_ctl
 from ..core import DB_FMT, DOC_CATEGORIES, audit, full_name, get_page, get_setting, notify_staff
 from ..db import execute, query, scalar, utcnow_str
 from ..emails import appointment_values
@@ -56,6 +57,57 @@ def contact():
 @public
 def privacy():
     return render_template("public/privacy.html", page=_page("privacy"))
+
+
+@bp.route("/accessibility")
+@public
+def accessibility():
+    return render_template("public/accessibility.html")
+
+
+@bp.route("/privacy-choices", methods=["GET", "POST"])
+@public
+def privacy_choices():
+    """'Your Privacy Choices': works without JavaScript, an account, an email or any verification."""
+    st = privacy_ctl.state()
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        if action == "accept_all":
+            wanted = {k: True for k in privacy_ctl.OPTIONAL}
+        elif action in ("reject_all", "gpc"):
+            wanted = {k: False for k in privacy_ctl.OPTIONAL}
+        else:
+            wanted = {k: request.form.get(k) == "1" for k in privacy_ctl.OPTIONAL}
+        blocked = st["gpc"] or action == "gpc"
+        if blocked:   # Global Privacy Control always wins for sale, sharing and targeted advertising
+            for k in privacy_ctl.OPTIONAL:
+                if privacy_ctl.CATEGORIES[k]["sale_share"]:
+                    wanted[k] = False
+        sale_share = [k for k in privacy_ctl.OPTIONAL if privacy_ctl.CATEGORIES[k]["sale_share"]]
+        user = g.get("user")
+        if user:
+            if not any(wanted[k] for k in sale_share):
+                if not user["privacy_opt_out"]:
+                    privacy_ctl.record_account_opt_out(user["id"], "gpc" if blocked else "choices")
+            elif user["privacy_opt_out"] and not blocked:
+                privacy_ctl.clear_account_opt_out(user["id"])
+        resp = make_response("", 204) if action == "gpc" else redirect(url_for("public.privacy_choices", saved=1))
+        resp.set_cookie(privacy_ctl.CHOICE_COOKIE, privacy_ctl.cookie_value(wanted), max_age=privacy_ctl.CHOICE_MAX_AGE,
+                        secure=request.is_secure, httponly=False, samesite="Lax")
+        # Opting out stops optional tags now and deletes what they stored.
+        for script in privacy_ctl.SCRIPTS:
+            if not wanted.get(script["category"]):
+                for name in script.get("cookies", []):
+                    resp.delete_cookie(name)
+        return resp
+    return render_template("public/privacy_choices.html", st=st, saved=request.args.get("saved") == "1")
+
+
+@bp.route("/.well-known/gpc.json")
+@public
+def gpc_json():
+    """Global Privacy Control support resource (https://privacycg.github.io/gpc-spec/)."""
+    return jsonify({"gpc": True, "lastUpdate": privacy_ctl.POLICY_UPDATED.isoformat()})
 
 
 @bp.route("/healthz")

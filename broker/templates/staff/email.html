@@ -7,13 +7,13 @@
   <form method="post" class="panel form">
     {{ csrf() }}<input type="hidden" name="template" value="{{ key }}">
     <label>To<input value="{{ c.first_name }} {{ c.last_name }} <{{ c.email }}>" disabled></label>
-    <label>Subject<input name="subject" value="{{ subject }}" required maxlength="200"></label>
+    <label for="f-subject">Subject<input id="f-subject" name="subject" value="{{ subject }}" required maxlength="200"></label>
     {% if key == 'missing_documents' %}
       <fieldset class="fieldset"><legend>Documents to request</legend>
         {% for k, v in DOC_CATEGORIES.items() %}<label class="check"><input type="checkbox" name="missing" value="{{ k }}" {% if k not in have and k != 'other' %}checked{% endif %}> {{ v }}{% if k in have %} <span class="muted small">(already uploaded)</span>{% endif %}</label>{% endfor %}
       </fieldset>
     {% endif %}
-    <label>Message<textarea name="body" rows="14" required>{{ body }}</textarea>
+    <label for="f-body">Message<textarea id="f-body" name="body" rows="14" required>{{ body }}</textarea>
       <small class="hint">Formatting: **bold**, lines starting with "- " become bullets, [link text](https://…) makes a link.</small></label>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Send email</button></div>
   </form>

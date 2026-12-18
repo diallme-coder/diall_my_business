@@ -6,20 +6,24 @@
   <title>{% block title %}{{ site.agency_name }}{% endblock %}</title>
   <meta name="description" content="{{ site.tagline }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=13">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=14">
   <style>
     :root {
       --primary: {{ theme.primary }}; --primary-dark: {{ theme.primary_dark }}; --accent: {{ theme.accent }};
       --bg: {{ theme.bg }}; --surface: {{ theme.surface }}; --text: {{ theme.text }}; --muted: {{ theme.muted }};
       --border: {{ theme.border }}; --hero-from: {{ theme.hero_from }}; --hero-to: {{ theme.hero_to }};
+      --on-accent: {{ theme.on_accent }}; --input-border: {{ theme.input_border }}; --focus-ring: {{ theme.focus_ring }}; --primary-ink: {{ theme.primary_ink }};
       --radius: {{ theme.radius }}; --font-body: {{ theme.font_body|safe }}; --font-heading: {{ theme.font_heading|safe }};
     }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to main content</a>
   {% block body %}{% endblock %}
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=8"></script>
+  {% include "partials/privacy_banner.html" %}
+  <script src="{{ url_for('static', filename='js/privacy.js') }}?v=1"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=9"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

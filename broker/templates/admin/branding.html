@@ -9,14 +9,14 @@
     <p class="muted">The company name appears on the website, the customer and staff portal, browser tabs, every email and the Medicare disclaimer. Changes show everywhere as soon as you save.</p>
     <div class="grid-2">
       <div class="image-field">
-        <span class="label-text">Logo</span>
-        {% if site.logo %}<div class="logo-preview"><img src="{{ site.logo }}" alt="Current logo"></div><label class="check"><input type="checkbox" name="logo__remove" value="1"> Remove logo (show company name instead)</label>{% endif %}
-        <input type="file" name="logo" accept="image/*">
-        <small class="hint">PNG or SVG with a transparent background works best (about 300×80 px).</small>
+        <label class="label-text" for="f-logo">Logo</label>
+        {% if site.logo %}<div class="logo-preview"><img src="{{ site.logo }}" alt="Current logo"></div><label for="f-logo__remove" class="check"><input id="f-logo__remove" type="checkbox" name="logo__remove" value="1"> Remove logo (show company name instead)</label>{% endif %}
+        <input id="f-logo" type="file" name="logo" accept="image/*" aria-describedby="hint-logo">
+        <small class="hint" id="hint-logo">PNG or SVG with a transparent background works best (about 300×80 px).</small>
       </div>
       <div>
-        <label>Company name<input name="agency_name" value="{{ site.agency_name }}" required maxlength="120" autocomplete="organization"></label>
-        <label>Tagline<input name="tagline" value="{{ site.tagline }}"></label>
+        <label for="f-agency_name">Company name<input id="f-agency_name" name="agency_name" value="{{ site.agency_name }}" required maxlength="120" autocomplete="organization"></label>
+        <label for="f-tagline">Tagline<input id="f-tagline" name="tagline" value="{{ site.tagline }}"></label>
       </div>
     </div>
   </section>
@@ -68,12 +68,12 @@
     </div>
     <div class="grid-2 mt">
       <div class="color-field">
-        <label class="check"><input type="checkbox" name="primary_color_custom" value="1" {% if site.primary_color %}checked{% endif %}> Custom main color</label>
-        <input type="color" name="primary_color" value="{{ site.primary_color or theme.primary }}">
+        <label for="f-primary_color_custom" class="check"><input id="f-primary_color_custom" type="checkbox" name="primary_color_custom" value="1" {% if site.primary_color %}checked{% endif %}> Custom main color</label>
+        <label class="label-text" for="f-primary_color">Main color</label><input id="f-primary_color" type="color" name="primary_color" value="{{ site.primary_color or theme.primary }}">
       </div>
       <div class="color-field">
-        <label class="check"><input type="checkbox" name="accent_color_custom" value="1" {% if site.accent_color %}checked{% endif %}> Custom accent (button) color</label>
-        <input type="color" name="accent_color" value="{{ site.accent_color or theme.accent }}">
+        <label for="f-accent_color_custom" class="check"><input id="f-accent_color_custom" type="checkbox" name="accent_color_custom" value="1" {% if site.accent_color %}checked{% endif %}> Custom accent (button) color</label>
+        <label class="label-text" for="f-accent_color">Accent (button) color</label><input id="f-accent_color" type="color" name="accent_color" value="{{ site.accent_color or theme.accent }}">
       </div>
     </div>
   </section>
@@ -81,14 +81,14 @@
   <section class="panel">
     <h2>Contact information</h2>
     <div class="grid-2">
-      <label>Phone<input name="contact_phone" value="{{ site.contact_phone }}"></label>
-      <label>Email<input type="email" name="contact_email" value="{{ site.contact_email }}"></label>
-      <label>Address<textarea name="contact_address" rows="3">{{ site.contact_address }}</textarea></label>
-      <label>Office hours (shown on website)<textarea name="office_hours_text" rows="3">{{ site.office_hours_text }}</textarea></label>
-      <label>Meeting location for in-person appointments<input name="office_location" value="{{ site.office_location }}"></label>
-      <label>License / NPN line<input name="license_text" value="{{ site.license_text }}"></label>
+      <label for="f-contact_phone">Phone<input id="f-contact_phone" name="contact_phone" value="{{ site.contact_phone }}"></label>
+      <label for="f-contact_email">Email<input id="f-contact_email" type="email" name="contact_email" value="{{ site.contact_email }}"></label>
+      <label for="f-contact_address">Address<textarea id="f-contact_address" name="contact_address" rows="3">{{ site.contact_address }}</textarea></label>
+      <label for="f-office_hours_text">Office hours (shown on website)<textarea id="f-office_hours_text" name="office_hours_text" rows="3">{{ site.office_hours_text }}</textarea></label>
+      <label for="f-office_location">Meeting location for in-person appointments<input id="f-office_location" name="office_location" value="{{ site.office_location }}"></label>
+      <label for="f-license_text">License / NPN line<input id="f-license_text" name="license_text" value="{{ site.license_text }}"></label>
     </div>
-    <label>Footer text<textarea name="footer_text" rows="2">{{ site.footer_text }}</textarea></label>
+    <label for="f-footer_text">Footer text<textarea id="f-footer_text" name="footer_text" rows="2">{{ site.footer_text }}</textarea></label>
   </section>
   <div class="form-actions sticky-actions"><button class="btn btn-primary btn-lg" type="submit">Save &amp; publish</button>
     <a class="btn btn-light" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View website ↗</a></div>

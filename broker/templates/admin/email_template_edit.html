@@ -6,9 +6,9 @@
 <div class="grid-even">
   <form method="post" class="panel form">
     {{ csrf() }}
-    <label>Subject<input name="subject" value="{{ tpl.subject }}" required></label>
-    <label>Message<textarea name="body" rows="16" class="mono" required>{{ tpl.body }}</textarea></label>
-    <label class="check"><input type="checkbox" name="staff_can_send" value="1" {% if tpl.staff_can_send %}checked{% endif %}> Staff can choose this template when emailing a customer</label>
+    <label for="f-subject">Subject<input id="f-subject" name="subject" value="{{ tpl.subject }}" required></label>
+    <label for="f-body">Message<textarea id="f-body" name="body" rows="16" class="mono" required>{{ tpl.body }}</textarea></label>
+    <label for="f-staff_can_send" class="check"><input id="f-staff_can_send" type="checkbox" name="staff_can_send" value="1" {% if tpl.staff_can_send %}checked{% endif %}> Staff can choose this template when emailing a customer</label>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Save template</button></div>
     <h3>Placeholders</h3>
     <div class="chips">{% for p in placeholders %}<code class="chip" data-copy="{{ '{{' ~ p ~ '}}' }}">{{ '{{' ~ p ~ '}}' }}</code>{% endfor %}</div>

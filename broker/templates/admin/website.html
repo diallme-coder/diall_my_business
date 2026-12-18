@@ -15,7 +15,7 @@
 <div class="page-cards">
   {% for p in pages %}
     <div class="panel page-card">
-      <h3>{{ p.title }}</h3>
+      <h2 class="h3">{{ p.title }}</h2>
       <p class="small muted">Last edited {{ p.updated_at|ago if p.updated_at else 'never' }}{% if p.editor %} by {{ p.editor }}{% endif %}</p>
       <div class="btn-row">
         <a class="btn btn-primary btn-sm" href="{{ url_for('admin.page_edit', slug=p.slug) }}">Edit</a>

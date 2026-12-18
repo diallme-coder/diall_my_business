@@ -23,7 +23,7 @@
 <form method="post" class="panel">
   {{ csrf() }}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th><span class="sr-only">Select</span></th><th>Text</th><th>Status</th><th>Automatic check</th><th></th></tr></thead>
+    <thead><tr><th scope="col"><span class="sr-only">Select</span></th><th scope="col">Text</th><th scope="col">Status</th><th scope="col">Automatic check</th><th scope="col"></th></tr></thead>
     <tbody>
       {% for r in rows %}
         <tr>
@@ -47,8 +47,8 @@
     </tbody>
   </table></div>
   <div class="grid-2 form mt-lg">
-    <label>Reviewed by (compliance contact or attorney)<input name="reviewer" maxlength="120" placeholder="e.g. Jane Smith, Esq." required></label>
-    <label>Note <span class="muted">(optional)</span><input name="note" maxlength="500" placeholder="e.g. approved by email on 12/5"></label>
+    <label for="f-reviewer">Reviewed by (compliance contact or attorney)<input id="f-reviewer" name="reviewer" maxlength="120" placeholder="e.g. Jane Smith, Esq." required></label>
+    <label for="f-note">Note <span class="muted">(optional)</span><input id="f-note" name="note" maxlength="500" placeholder="e.g. approved by email on 12/5"></label>
   </div>
   <p class="small muted">Only record a review after that person has read the current text. Each review is saved in the audit log.</p>
   <button class="btn btn-primary" type="submit">Record review for ticked items</button>

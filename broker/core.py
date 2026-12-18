@@ -155,6 +155,27 @@ def readable_solid(color, text="#ffffff", target=4.5):
     return c
 
 
+def _mix(a, b, t):
+    """Blend colour `a` into `b`: t=0 gives b, t=1 gives a (like CSS color-mix with a at t*100%)."""
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(round(x * t + y * (1 - t)) for x, y in zip(ca, cb))
+
+
+def readable_text(color, backgrounds, target=4.5):
+    """WCAG 2.2 AA guard: darken (light backgrounds) or lighten (dark backgrounds) `color`, keeping its hue,
+    until it reaches `target` contrast on every background. 4.5 = body text, 3.0 = borders, icons, focus rings."""
+    if not HEX_RE.match(color or ""):
+        color = "#6b7280"
+    dark = sum(_luminance(b) for b in backgrounds) / len(backgrounds) < 0.18
+    c = color
+    for _ in range(80):
+        if min(contrast(c, b) for b in backgrounds) >= target:
+            return c
+        c = _lighten(c, 0.06) if dark else _darken(c, 0.95)
+    return "#ffffff" if dark else "#000000"
+
+
 def portal_palette(settings, mode="light"):
     """Resolved colour tokens for the staff/customer portal in light or dark mode."""
     key = settings.get("portal_scheme") or DEFAULT_PORTAL_SCHEME
@@ -185,8 +206,23 @@ def portal_palette(settings, mode="light"):
     else:
         p["primary_solid"] = readable_solid(p["primary"])
         p["on_primary"] = "#ffffff"
-    p["side_active_text"] = "#ffffff" if contrast(p["primary_solid"], "#ffffff") >= 4.5 else "#0b1220"
     p["light_sidebar"] = _luminance(p["sidebar"]) > 0.5
+    # WCAG 2.2 AA for every scheme, light and dark: 4.6 leaves room for rounding in CSS colour mixing.
+    surfaces = [p["page"], p["card"], p["raised"]]
+    p["muted"] = readable_text(p["muted"], surfaces, 4.6)
+    p["text"] = readable_text(p["text"], surfaces, 7.0)
+    p["side_text"] = readable_text(p["side_text"], [p["sidebar"]], 4.6)
+    p["side_muted"] = readable_text(p["side_muted"], [p["sidebar"]], 4.6)
+    p["primary_ink"] = readable_text(p["primary_solid"], surfaces + [_mix(p["primary_solid"], p["card"], 0.22)], 4.6)
+    # The main colour is used for links and text too, so it must pass on every surface (light and dark mode).
+    p["primary_solid"] = p["primary_ink"]
+    p["on_primary"] = "#ffffff" if contrast(p["primary_solid"], "#ffffff") >= 4.5 else "#0b1220"
+    for k in ("success", "warning", "danger", "info"):   # status text on cards and on its own tinted badge
+        p[k + "_ink"] = readable_text(p[k], surfaces + [_mix(p[k], p["card"], 0.24)], 4.6)
+    p["side_active_text"] = "#ffffff" if contrast(p["primary_solid"], "#ffffff") >= 4.5 else "#0b1220"
+    p["input_border"] = readable_text(p["border"], [p["card"], p["page"]], 3.0)
+    p["focus_ring"] = readable_text(p["primary_solid"], surfaces, 3.0)
+    p["side_focus"] = readable_text(p["side_text"], [p["sidebar"]], 3.0)
     return p
 
 
@@ -206,6 +242,19 @@ def theme_vars(settings):
     accent = settings.get("accent_color") or ""
     if HEX_RE.match(accent):
         theme["accent"] = accent
+    # WCAG 2.2 AA, including colours an admin picks: white button text on the primary colour, text and links
+    # on the page background, 3:1 for input borders and focus rings.
+    surfaces = [theme["bg"], theme["surface"]]
+    theme["primary"] = readable_text(readable_solid(theme["primary"]), surfaces, 4.6)
+    theme["hero_to"] = readable_solid(theme["hero_to"])
+    theme["hero_from"] = readable_solid(theme["hero_from"])
+    theme["primary_dark"] = _darken(theme["primary"], 0.85) if contrast(theme["primary_dark"], "#ffffff") < 4.5 else theme["primary_dark"]
+    theme["muted"] = readable_text(theme["muted"], surfaces, 4.6)
+    theme["text"] = readable_text(theme["text"], surfaces, 7.0)
+    theme["on_accent"] = "#1b1b1b" if contrast(theme["accent"], "#1b1b1b") >= 4.5 else "#ffffff"
+    theme["input_border"] = readable_text(theme["border"], surfaces, 3.0)
+    theme["focus_ring"] = readable_text(theme["primary"], surfaces, 3.0)
+    theme["primary_ink"] = readable_text(theme["primary"], surfaces + [_mix(theme["primary"], theme["surface"], 0.22)], 4.6)
     return theme
 
 
@@ -568,6 +617,19 @@ def client_ip():
     return request.remote_addr or ""
 
 
+def form_error(field, message):
+    """Show a form problem twice: in the alert at the top (flash) and next to its field, where the template
+    ties it to the input with aria-invalid and aria-describedby (macros fattr / ferr)."""
+    from flask import flash
+    flash(message, "error")
+    if has_request_context():
+        g.setdefault("field_errors", {})[field] = message
+
+
+def field_errors():
+    return g.get("field_errors", {}) if has_request_context() else {}
+
+
 def audit(action, category, details="", user=None):
     """Record an action. `user` defaults to the signed-in user."""
     if user is None and has_request_context():
@@ -654,9 +716,9 @@ def render_text(text, link_style=""):
         if not line.strip():
             flush()
         elif line.startswith("### "):
-            flush(); html.append(f"<h4>{_inline(line[4:], link_style)}</h4>")
+            flush(); html.append(f"<h3>{_inline(line[4:], link_style)}</h3>")
         elif line.startswith("## ") or line.startswith("# "):
-            flush(); html.append(f"<h3>{_inline(line.split(' ', 1)[1], link_style)}</h3>")
+            flush(); html.append(f"<h2>{_inline(line.split(' ', 1)[1], link_style)}</h2>")
         elif re.match(r"^\s*[-*•] ", line):
             if para:
                 html.append("<p>" + "<br>".join(_inline(p, link_style) for p in para) + "</p>"); para.clear()
