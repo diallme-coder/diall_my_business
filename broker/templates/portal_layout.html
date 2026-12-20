@@ -18,11 +18,12 @@
     html[data-mode="dark"] body.portal { {{ scheme_vars(portal_palette(site, 'dark')) }} }
   </style>
 {% endblock %}
-{% macro nav(endpoint, label, icon, match=None, count=None) %}
-  {% set active = request.endpoint == endpoint or (match and request.endpoint and request.endpoint.startswith(match)) %}
-  <a href="{{ url_for(endpoint) }}" class="side-link{{ ' active' if active }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span>{{ label }}</span>
-    {%- if count is not none %}<em class="side-count" data-live="pending"{% if not count %} hidden{% endif %} aria-label="{{ count }} waiting">{{ count }}</em>{% endif %}</a>
+{# Menu link: icon, label and a one-line hint (hint hidden when the menu is collapsed). #}
+{% macro nav(endpoint, label, icon, match=None, count=None, hint=None, href=None, active=None, live='pending', count_label='waiting') %}
+  {% if active is none %}{% set active = request.endpoint == endpoint or (match and request.endpoint and request.endpoint.startswith(match)) %}{% endif %}
+  <a href="{{ href or url_for(endpoint) }}" class="side-link{{ ' active' if active }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg><span class="side-text"><span>{{ label }}</span>{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+    {%- if count is not none %}<em class="side-count" data-live="{{ live }}"{% if not count %} hidden{% endif %} aria-label="{{ count }} {{ count_label }}">{{ count }}</em>{% endif %}</a>
 {% endmacro %}
 {% set I = {
   'home': 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
@@ -41,6 +42,8 @@
   'mail': 'M3 5h18v14H3zm9 7 8-5H4zm-7-4v9h14V8l-7 4.4z',
   'clock': 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.4 3.5 2-1 1.7L11 13V7h2z'
 } %}
+{% set in_settings = request.blueprint in ('admin', 'backups') %}
+{% set in_account = request.endpoint in ('auth.account', 'auth.change_password', 'auth.notifications', 'staff.calendar') %}
 {% block body %}
 <div class="portal-shell">
   <aside class="sidebar" id="portal-sidebar" data-sidebar>
@@ -50,25 +53,22 @@
     <nav class="side-nav" aria-label="Portal menu">
       {% if current_user.role == 'customer' %}
         <div class="side-label">My portal</div>
-        {{ nav('customer.dashboard', 'Dashboard', I.home) }}
-        {{ nav('customer.book', 'Book appointment', I.plus) }}
-        {{ nav('customer.appointments', 'My appointments', I.cal, 'customer.appointment') }}
-        {{ nav('customer.documents', 'My documents', I.doc) }}
+        {{ nav('customer.dashboard', 'Dashboard', I.home, hint='Your overview') }}
+        {{ nav('customer.book', 'Book appointment', I.plus, hint='Pick a day and time') }}
+        {{ nav('customer.appointments', 'My appointments', I.cal, 'customer.appointment', hint='Upcoming and past') }}
+        {{ nav('customer.documents', 'My documents', I.doc, hint='Upload and review') }}
       {% else %}
-        <div class="side-label">Broker workspace</div>
-        {{ nav('staff.dashboard', 'Dashboard', I.home) }}
-        {% if has_perm('appointments') %}{{ nav('staff.appointments', 'Appointments', I.cal, 'staff.appointment', nav_counts.pending) }}{% endif %}
-        {% if has_perm('customers') %}{{ nav('staff.customers', 'Customers', I.users, 'staff.customer') }}{% endif %}
-        {{ nav('staff.calendar', 'Calendar sync', I.link) }}
+        <div class="side-label">Workspace</div>
+        {{ nav('staff.dashboard', 'Dashboard', I.home, hint='Today at a glance') }}
+        {% if has_perm('appointments') %}{{ nav('staff.appointments', 'Appointments', I.cal, 'staff.appointment', nav_counts.pending, hint='Requests and schedule') }}{% endif %}
+        {% if has_perm('customers') %}{{ nav('staff.customers', 'Customers', I.users, 'staff.customer', hint='People and documents') }}{% endif %}
+        {% if settings_home_url() %}
+          <div class="side-label">Manage</div>
+          {{ nav('admin.branding', 'Settings', I.gear, href=settings_home_url(), active=in_settings, hint='Agency, team, compliance') }}
+        {% endif %}
       {% endif %}
-      <div class="side-label">Account</div>
-      {% if current_user.role != 'customer' and settings_home_url() %}
-        <a href="{{ settings_home_url() }}" class="side-link{{ ' active' if request.blueprint in ('admin', 'backups') }}" title="Settings"{% if request.blueprint in ('admin', 'backups') %} aria-current="page"{% endif %}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ I.gear }}"/></svg><span>Settings</span></a>
-      {% endif %}
-      {{ nav('auth.notifications', 'Notifications' ~ (' (' ~ unread_count ~ ')' if unread_count else ''), I.bell) }}
-      {{ nav('auth.account', 'Profile', I.user) }}
-      {{ nav('auth.change_password', 'Password', I.shield) }}
+      <div class="side-label">You</div>
+      {{ nav('auth.account', 'My account', I.user, active=in_account, count=unread_count or 0, live='unread', count_label='unread', hint='Profile, password, alerts') }}
       <button type="button" class="side-collapse" data-side-collapse aria-label="Collapse menu" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg><span>Collapse menu</span></button>
     </nav>
@@ -76,7 +76,7 @@
   <div class="portal-main">
     <header class="topbar">
       <button class="icon-btn menu-btn" data-sidebar-toggle aria-label="Open menu" aria-expanded="false" aria-controls="portal-sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
-      <div class="topbar-title">{% if request.blueprint in ('admin', 'backups') and settings_home_url() %}<a class="crumb" href="{{ settings_home_url() }}">Settings</a><span class="crumb-sep" aria-hidden="true">›</span>{% endif %}{% if page_has_h1 %}<span class="topbar-h1">{% block page_title %}{% endblock %}</span>{% else %}<h1 class="topbar-h1">{{ self.page_title() }}</h1>{% endif %}</div>
+      <div class="topbar-title">{% if in_settings and settings_home_url() %}<a class="crumb" href="{{ settings_home_url() }}">Settings</a><span class="crumb-sep" aria-hidden="true">›</span>{% elif in_account %}<a class="crumb" href="{{ url_for('auth.account') }}">My account</a><span class="crumb-sep" aria-hidden="true">›</span>{% endif %}{% if page_has_h1 %}<span class="topbar-h1">{% block page_title %}{% endblock %}</span>{% else %}<h1 class="topbar-h1">{{ self.page_title() }}</h1>{% endif %}</div>
       <div class="topbar-right">
         <button type="button" class="icon-btn mode-btn" data-mode-toggle aria-label="Switch between light and dark mode" title="Light / dark mode">
           <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -91,10 +91,9 @@
         <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button class="btn btn-light btn-sm" type="submit">Sign out</button></form>
       </div>
     </header>
-    {% set in_settings = request.blueprint in ('admin', 'backups') %}
-    <main class="portal-content{{ ' settings-mode' if in_settings }}" id="main" tabindex="-1">
-      {% if in_settings %}
-        <div class="settings-shell">{% include "partials/settings_nav.html" %}
+    <main class="portal-content{{ ' settings-mode' if in_settings or in_account }}" id="main" tabindex="-1">
+      {% if in_settings or in_account %}
+        <div class="settings-shell">{% include "partials/settings_nav.html" if in_settings else "partials/account_nav.html" %}
           <div class="settings-body">{{ flashes() }}{% block content %}{% endblock %}</div></div>
       {% else %}
         {% if current_user.role == 'customer' and not current_user.email_verified and request.endpoint != 'auth.verify_notice' %}

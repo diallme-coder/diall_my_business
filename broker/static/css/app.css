@@ -1116,3 +1116,28 @@ input[type=date]:focus-within, input[type=time]:focus-within, input[type=date]:f
   .inventory td, .inventory tbody th { border: 0; padding: .3rem .8rem; }
   .inventory td::before { content: attr(data-label) ": "; font-weight: 700; }
 }
+
+/* ===== Main menu: grouped links with a one-line hint, like the Settings menu ===== */
+.side-link { padding: .5rem .7rem; align-items: center; margin-bottom: 2px; }
+.side-text { display: grid; min-width: 0; line-height: 1.25; flex: 1; }
+.side-text > span { font-weight: 600; }
+.side-text small { font-size: .74rem; font-weight: 400; color: var(--side-muted, #9aa3ab); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-link:hover .side-text small { color: inherit; }
+.side-link.active .side-text small { color: var(--side-active-text, #fff); }
+.side-label { margin-top: 1.4rem; }
+.side-nav .side-label:first-child { margin-top: .4rem; }
+.nav-pill { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .35rem; margin-left: .3rem; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary, #fff); font-size: .72rem; font-style: normal; font-weight: 700; vertical-align: 1px; }
+
+/* Section menus (Settings, My account) stay in view and scroll on their own, so no link is cut off */
+@media (min-width: 901px) {
+  .settings-nav { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); overflow-y: auto; overscroll-behavior: contain; }
+}
+/* Save bar: a solid strip, never floating over the cards */
+.settings-body .sticky-actions { background: var(--bg); border-top: 1px solid var(--border); box-shadow: 0 -6px 16px rgba(0,0,0,.05);
+  margin: 1.25rem -1.75rem 0; padding: .85rem 1.75rem; }
+@media (max-width: 900px) { .settings-body .sticky-actions { margin-inline: -1rem; padding-inline: 1rem; } }
+.portal-content.settings-mode { display: flex; flex-direction: column; }
+.portal-content.settings-mode > .settings-shell { flex: 1 0 auto; min-height: 0; }
+.portal-content.settings-mode > .portal-footer { margin: 0; padding: 1rem 1.75rem; background: var(--surface); }
+@media (max-width: 600px) { .topbar .crumb, .topbar .crumb-sep { display: none; } }

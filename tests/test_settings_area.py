@@ -67,3 +67,21 @@ def test_inline_role_change(client, app):
     login(client, "broker@test.io", "Broker12345")
     assert post(client, f"/admin/users/{me}/role", {"role": "staff"}).status_code in (302, 403)
     assert db(app, "SELECT role FROM users WHERE id=?", (me,), one=True)[0] == "admin"
+
+
+def test_my_account_section_menu(client, app):
+    login(client, "admin@test.io", "Admin12345!")
+    page = client.get("/account").data.decode()
+    assert 'aria-label="My account"' in page and 'class="crumb" href="/account">My account</a>' in page
+    for label in ("Profile", "Password", "Notifications", "Calendar sync"):
+        assert f"<span>{label}" in page, label
+    side = page[page.index('aria-label="Portal menu"'):page.index("</nav>", page.index('aria-label="Portal menu"'))]
+    assert "My account" in side and "Settings" in side and "Calendar sync" not in side and ">Password<" not in side
+    assert client.get("/staff/calendar").data.decode().count('aria-label="My account"') == 1
+
+
+def test_customer_account_menu_has_no_staff_links(client, app):
+    from test_app import register_customer
+    register_customer(client, app)
+    page = client.get("/account/password").data.decode()
+    assert 'aria-label="My account"' in page and "Calendar sync" not in page and 'aria-label="Settings"' not in page

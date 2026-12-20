@@ -1,0 +1,26 @@
+{# Second-level navigation for "My account", same look as Settings. #}
+{% set groups = [
+  ('Personal', [
+    ('auth.account', 'Profile', 'Name, phone, address', true),
+    ('auth.change_password', 'Password', 'Keep your sign-in safe', true),
+  ]),
+  ('Alerts', [
+    ('auth.notifications', 'Notifications', 'Messages and reminders', true),
+  ]),
+  ('Connections', [
+    ('staff.calendar', 'Calendar sync', 'Google or Outlook calendar', current_user.role != 'customer'),
+  ]),
+] %}
+<nav class="settings-nav" aria-label="My account">
+  {% for title, links in groups %}
+    {% set visible = links|selectattr(3)|list %}
+    {% if visible %}
+      <div class="settings-nav-label">{{ title }}</div>
+      {% for endpoint, label, hint, allowed in visible %}
+        {% set on = request.endpoint == endpoint %}
+        <a href="{{ url_for(endpoint) }}" class="settings-link{{ ' on' if on }}"{% if on %} aria-current="page"{% endif %}>
+          <span>{{ label }}{% if endpoint == 'auth.notifications' and unread_count %} <em class="nav-pill" aria-label="{{ unread_count }} unread">{{ unread_count }}</em>{% endif %}</span><small>{{ hint }}</small></a>
+      {% endfor %}
+    {% endif %}
+  {% endfor %}
+</nav>
