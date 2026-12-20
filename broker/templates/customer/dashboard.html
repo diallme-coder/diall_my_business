@@ -65,10 +65,10 @@
     <section class="panel">
       <div class="panel-head"><h2>Appointment history</h2></div>
       {% if history %}
-        <table class="table">
+        <div class="table-wrap"><table class="table">
           <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
           <tbody>{% for a in history %}<tr><td><a href="{{ url_for('customer.appointment', appt_id=a.id) }}">{{ a.start_at|datetime }}</a></td><td>{{ appt_type(a.appt_type) }}</td><td>{{ status_badge(a.status) }}</td></tr>{% endfor %}</tbody>
-        </table>
+        </table></div>
       {% else %}<p class="muted">No past appointments yet.</p>{% endif %}
     </section>
   </div>
